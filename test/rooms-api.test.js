@@ -73,11 +73,21 @@ test("a chave do limitador é um hash (nunca o IP), separada por tipo de sala e 
   assert.equal(env.RATE_CREATE.keys.length, 2); assert.equal(env.RATE_INFO.keys.length, 1);
 });
 
-test("sem o limitador configurado, ou se ele falhar, o jogo NÃO é derrubado (falha aberta)", async () => {
-  const semBinding = { DAILY_SECRET: "test-secret-0123456789", CUP: fakeRoomNs() };
-  for (let i = 0; i < 20; i++) assert.equal((await post(semBinding)).status, 201);
-  const quebrado = { ...mkEnv(), RATE_CREATE: { async limit() { throw new Error("indisponível"); } } };
-  assert.equal((await post(quebrado)).status, 201);
+test("sem o limitador configurado, ou se ele falhar, o jogo NÃO é derrubado (falha aberta) e o log avisa UMA vez por motivo", async () => {
+  const avisos = [], original = console.warn;
+  console.warn = (linha) => avisos.push(JSON.parse(linha));
+  try {
+    const semBinding = { DAILY_SECRET: "test-secret-0123456789", CUP: fakeRoomNs() };
+    for (let i = 0; i < 20; i++) assert.equal((await post(semBinding)).status, 201);
+    const quebrado = { ...mkEnv(), RATE_CREATE: { async limit() { throw new Error("indisponível: segredo-xyz"); } } };
+    for (let i = 0; i < 5; i++) assert.equal((await post(quebrado)).status, 201);
+  } finally { console.warn = original; }
+  const ausentes = avisos.filter((a) => a.event === "limiter_missing"), erros = avisos.filter((a) => a.event === "limiter_error");
+  assert.equal(ausentes.length, 1, "25 chamadas, 1 aviso (não inunda o log)");
+  assert.equal(erros.length, 1);
+  assert.equal(ausentes[0].binding, "RATE_CREATE"); assert.equal(erros[0].binding, "RATE_CREATE");
+  assert.ok(!JSON.stringify(avisos).includes("segredo-xyz"), "a mensagem do erro não vai para o log");
+  assert.ok(!JSON.stringify(avisos).includes("1.1.1.1"), "nem IP");
 });
 
 test("nenhuma rota de sala escreve no D1: o handler nem recebe o banco", () => {
