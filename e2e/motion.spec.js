@@ -87,7 +87,8 @@ test.describe("com animação ligada", () => {
   test("leilão: na revelação, as linhas entram em sequência e a vencedora ganha destaque", async ({ page }) => {
     await abrirSala(page, { kind: "auctions", view: leilao({ step: "reveal", last: REVELACAO, canBid: false }) });
     const linhas = page.locator(".reveal-bids li");
-    expect(await linhas.count()).toBeGreaterThanOrEqual(2);
+    await expect(page.locator(".reveal-bids")).toBeVisible();                  // espera a revelação chegar do servidor (count() não espera)
+    await expect.poll(() => linhas.count()).toBeGreaterThanOrEqual(2);
     expect(await anim(linhas.first())).toBe("cardIn");
     expect(await delay(linhas.first())).toBeLessThan(await delay(linhas.nth(1)));
     expect(await anim(page.locator(".reveal-bids li.win b"))).toBe("winPop");
