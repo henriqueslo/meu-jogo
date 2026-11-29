@@ -47,7 +47,7 @@ A Política de Privacidade promete remoção de uma entrada pelo contato da pág
 | Camada | O que mostra | Onde ver |
 |---|---|---|
 | **Saúde** | `GET /api/v1/health` → `{"ok":true,"db":true}` (200) ou 503 se o D1 não responde | monitor de uptime externo |
-| **Contadores diários** (tabela `metrics`, sem dados pessoais) | `cup_created`, `auction_created`, `daily_entry`, `daily_rejected`, `daily_duplicate`, `rate_limited`, `ws_connected`, `ws_forbidden_origin`, `server_error` | consultas D1 abaixo |
+| **Contadores diários** (tabela `metrics`, sem dados pessoais) | `cup_created`, `auction_created`, `daily_entry`, `daily_rejected`, `daily_duplicate`, `rate_limited`, `ws_forbidden_origin`, `server_error` | consultas D1 abaixo |
 | **Logs estruturados** (JSON, `[observability]` ligado) | `player_joined`, `game_done`, `room_cancelled` (leilão cancelado por desistência; só o motivo, nunca o nome), `ws_rate_limited`, `ws_too_big`, `http_5xx`, `error`, `metrics_failed` | painel Cloudflare (Workers & Pages → meu-jogo → Observability/Logs) ou `wrangler tail` |
 
 Privacidade: o log e os contadores **nunca** guardam IP, token, `player_id`, nome de time ou corpo de requisição (`worker/log.js` remove esses campos mesmo que alguém passe sem querer). Abuso é registrado **uma vez por conexão**.
@@ -105,7 +105,7 @@ A Política de Privacidade (`site/privacidade.html`) descreve exatamente o que o
 ### Retenção automática
 Um Cron Trigger diário (03:17 UTC, `wrangler.toml` → `[triggers]`) executa `worker/retention.js`:
 - ranking do dia: apagado após **90 dias**; hash do IP: zerado a partir do dia seguinte;
-- contadores agregados (`metrics`): 90 dias; limites de abuso (`rate_limits`): 2 horas;
+- contadores agregados (`metrics`): 90 dias; limites de abuso: contador temporário de ~1 minuto na Cloudflare (a tabela `rate_limits` não é mais usada);
 - salas de campeonato: somem sozinhas após 1 h sem atividade (alarme do Durable Object).
 
 Conferir que o job está rodando (aparece como `purge_done` nos logs, e o resultado fica visível nos dados):
@@ -134,3 +134,12 @@ A página `/apoie.html` monta o QR e o "copia e cola" no navegador a partir de `
 - **Trocar a chave:** use só chave **aleatória** (o repositório é público; nada de CPF, e-mail ou telefone). Depois rode `node --test`: `test/pix.test.js` falha em "o do PIX da configuração não mudou sem querer". Confira o QR novo com um leitor de QR (ou pague R$ 0,01 para si mesmo, se o banco permitir), e atualize `GOLDEN` com o hash que o teste mostrar.
 - **Plataforma (Ko-fi etc.):** preencha `plataforma` com um endereço `https://`; qualquer outro valor é ignorado. Atualize a política de privacidade se passar a usar uma.
 - **Fiscal:** o recebimento de doações tem regras de declaração (IR e ITCMD estadual). Confirme o enquadramento com um contador.
+
+## Custo e cota (plano gratuito da Cloudflare)
+
+Limites que importam (confira os valores atuais em developers.cloudflare.com): Worker 100 mil requisições/dia (os arquivos estáticos não contam; só `/api/*`); D1 100 mil linhas escritas/dia e 5 milhões lidas/dia (desde 01/09/2026 as consultas **falham** acima disso); Durable Object 100 mil requisições/dia, 100 mil linhas escritas/dia e 13 mil GB-s/dia. Onde o projeto gasta:
+
+- **D1:** só grava no envio do Desafio diário (entrada + contador) e nos contadores `cup_created`, `auction_created`, `daily_*`, `rate_limited`. Os limites de salas **não** gravam mais no D1 (Rate Limiting binding: 3 salas/min e 20 consultas/min por rede, contagem aproximada por local). Conectar a uma sala não conta mais métrica (o log `player_joined` basta).
+- **Durable Object:** 1 gravação por mensagem (o jogo e o fim da sala vão no mesmo registro) e o alarme só é regravado quando muda. Quem reconecta só renova o prazo em memória.
+- **Worker:** abrir a home faz 2 chamadas (`/daily`, com cache de até 60 s sem atravessar a meia-noite, e o ranking, com 30 s). Voltar à home não repete o pedido do ranking dentro de 30 s, a não ser logo depois de enviar o desafio.
+- A tabela `rate_limits` ficou sem uso. Quando quiser, apague-a: `wrangler d1 execute minhalineup --remote --command "DROP TABLE IF EXISTS rate_limits"` (e tire o passo dela de `worker/retention.js`).

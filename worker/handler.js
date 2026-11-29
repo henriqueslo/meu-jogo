@@ -36,6 +36,12 @@ export function dayOf(now) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/* Segundos até a meia-noite de São Paulo (o Brasil está sem horário de verão: UTC-3 fixo). */
+export function secondsToNextDay(now) {
+  const next = Date.parse(`${dayOf(now)}T00:00:00-03:00`) + 86_400_000;
+  return Math.ceil((next - now.getTime()) / 1000);
+}
+
 /* Seed do dia derivada de um segredo do servidor: ninguém consegue calcular
  * (e pré-jogar) os dias futuros só conhecendo o código público. */
 /* Falha FECHADA: sem segredo configurado o desafio fica indisponível (500), em vez de
@@ -118,7 +124,9 @@ export async function handle(request, env, store, now = new Date()) {
     }
     if (path === "/api/v1/daily" && request.method === "GET") {
       const day = dayOf(now);
-      return json({ day, seed: seedForDay(day, env), max_refreshes: MAX_REFRESHES });
+      // Cache curto no navegador (menos invocações do Worker), mas nunca atravessa a virada do dia: a seed não fica velha.
+      const maxAge = Math.max(1, Math.min(60, secondsToNextDay(now)));
+      return json({ day, seed: seedForDay(day, env), max_refreshes: MAX_REFRESHES }, 200, { "cache-control": `public, max-age=${maxAge}` });
     }
     if (path === "/api/v1/daily/entries") {
       if (request.method !== "POST") throw new ApiError(405, "method-not-allowed", "Method not allowed", "Use POST.");
@@ -163,8 +171,6 @@ export function memoryStore() {
     async hasEntry(day, id) { return rows.some((r) => r.day === day && r.player_id === id); },
     async insertEntry(e) { rows.push(e); },
     async rankOf(day, e) { return rows.filter((r) => r.day === day).sort(ORDER).findIndex((r) => r === e) + 1; },
-    _hits: new Map(),
-    async hit(key) { const n = (this._hits.get(key) ?? 0) + 1; this._hits.set(key, n); return n; },
     async leaderboard(day, limit) { return rows.filter((r) => r.day === day).sort(ORDER).slice(0, limit); },
   };
 }

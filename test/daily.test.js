@@ -134,3 +134,30 @@ test("404/405 em problem+json; erro interno não vaza detalhe", async () => {
   const r = await post(entry(), boom);
   assert.equal(r.status, 500); assert.ok(!(await r.text()).includes("segredo-interno"));
 });
+
+/* ---- cache: o navegador reaproveita /daily por até 60 s, mas nunca atravessa a meia-noite do Brasil ---- */
+const getDaily = (now) => handle(new Request("http://x/api/v1/daily"), env, memoryStore(), now);
+test("GET /daily: cache curto (60 s) para não gastar uma invocação do Worker a cada visita", async () => {
+  const r = await getDaily(NOW);
+  assert.equal(r.headers.get("cache-control"), "public, max-age=60");
+  assert.equal((await r.json()).day, DAY);
+});
+
+test("GET /daily: perto da meia-noite o cache acaba junto com o dia (a seed nunca fica velha)", async () => {
+  const antes = (seg) => new Date(Date.parse("2026-08-11T03:00:00Z") - seg * 1000);       // 00:00 de 11/08 em São Paulo (UTC-3) menos `seg`
+  assert.equal((await getDaily(antes(30))).headers.get("cache-control"), "public, max-age=30");
+  assert.equal((await getDaily(antes(1))).headers.get("cache-control"), "public, max-age=1");
+  assert.equal((await getDaily(antes(90))).headers.get("cache-control"), "public, max-age=60");
+  const r = await getDaily(antes(30));
+  assert.equal((await r.json()).day, "2026-08-10", "ainda é o dia 10 aos 30 s da virada");
+  assert.equal(dayOf(antes(-1)), "2026-08-11");
+});
+
+test("erros e envios continuam sem cache; o ranking continua com 30 s", async () => {
+  const lb = await handle(new Request("http://x/api/v1/daily/leaderboard"), env, memoryStore(), NOW);
+  assert.equal(lb.headers.get("cache-control"), "public, max-age=30");
+  const bad = await handle(new Request("http://x/api/v1/nada"), env, memoryStore(), NOW);
+  assert.equal(bad.headers.get("cache-control"), "no-store");
+  const sub = await post(entry(), memoryStore());
+  assert.equal(sub.headers.get("cache-control"), "no-store");
+});

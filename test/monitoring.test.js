@@ -43,8 +43,8 @@ test("metricFor: mapeia respostas para contadores", () => {
   assert.equal(m("POST", "/api/v1/daily/entries", 409), "daily_duplicate");
   assert.equal(m("POST", "/api/v1/cups", 429), "rate_limited");
   assert.equal(m("GET", "/api/v1/cups/ABC234", 429), "rate_limited");
-  assert.equal(m("GET", "/api/v1/cups/ABC234/ws", 101), "ws_connected");
-  assert.equal(m("GET", "/api/v1/auctions/ABC234/ws", 101), "ws_connected");
+  assert.equal(m("GET", "/api/v1/cups/ABC234/ws", 101), null, "conectar não escreve no D1 (o log player_joined já registra)");
+  assert.equal(m("GET", "/api/v1/auctions/ABC234/ws", 101), null);
   assert.equal(m("GET", "/api/v1/cups/ABC234/ws", 403), "ws_forbidden_origin");
   assert.equal(m("GET", "/api/v1/daily", 500), "server_error");
   for (const [me, p, s] of [["GET", "/api/v1/daily", 200], ["GET", "/api/v1/health", 200], ["GET", "/api/v1/daily/leaderboard", 200], ["GET", "/api/v1/cups/ZZZZZZ", 404]]) assert.equal(m(me, p, s), null);

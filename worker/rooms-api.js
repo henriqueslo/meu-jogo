@@ -6,17 +6,24 @@ import { ApiError, json, problem, secretOf, sha256Hex } from "./handler.js";
 import { newCode, isCode, normalizeCode, originAllowed } from "./rooms.js";
 import { log } from "./log.js";
 
-export const MAX_ROOMS_PER_HOUR = 10;
+/* Limites por rede e por MINUTO (o Rate Limiting binding só tem janelas de 10 ou 60 s). Têm de bater com o wrangler.toml. */
+export const MAX_ROOMS_PER_MINUTE = 3;
+export const MAX_INFO_PER_MINUTE = 20;
 const KINDS = { cups: { ns: "CUP", key: "cup" }, auctions: { ns: "AUCTION", key: "auction" } };
 
 const randomSeed = () => globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
 
-export async function createRoom(request, env, store, now = new Date(), kind = KINDS.cups) {
-  const ip = request.headers.get("cf-connecting-ip") ?? "0.0.0.0";
-  const hour = now.toISOString().slice(0, 13);                       // janela de 1 h
-  const key = kind.key + ":" + (await sha256Hex(`${secretOf(env)}|${hour}|${ip}`));
-  if ((await store.hit(key, now.toISOString())) > MAX_ROOMS_PER_HOUR) {
-    throw new ApiError(429, "rate-limited", "Too many requests", "Limite de salas por hora atingido.", { retry_after: 3600 });
+/* Pode seguir? Usa o limitador da Cloudflare (sem escrever no nosso banco). Se ele não existir ou falhar, deixa passar:
+ * o limite é proteção contra abuso, nunca pode derrubar o jogo. A chave é um hash do IP (o IP não sai daqui). */
+async function allowed(limiter, key) {
+  if (!limiter) return true;
+  try { return (await limiter.limit({ key })).success; } catch { return true; }
+}
+const keyOf = async (prefix, request, env) => prefix + ":" + (await sha256Hex(`${secretOf(env)}|${request.headers.get("cf-connecting-ip") ?? "0.0.0.0"}`));
+
+export async function createRoom(request, env, kind = KINDS.cups) {
+  if (!(await allowed(env.RATE_CREATE, await keyOf(kind.key, request, env)))) {
+    throw new ApiError(429, "rate-limited", "Too many requests", "Muitas salas criadas em pouco tempo. Aguarde um minuto.", { retry_after: 60 });
   }
   for (let i = 0; i < 4; i++) {                                      // colisão de código é raríssima; tenta de novo
     const code = newCode();
@@ -30,15 +37,12 @@ export async function createRoom(request, env, store, now = new Date(), kind = K
 }
 
 /* Existe? (usado para validar a sala guardada antes de oferecer "voltar"). Não revela mais que a fase. */
-export const MAX_INFO_PER_HOUR = 60;
-export async function roomInfo(request, env, store, rawCode, kind = KINDS.cups, now = new Date()) {
+export async function roomInfo(request, env, rawCode, kind = KINDS.cups) {
   const code = normalizeCode(rawCode);
   if (!isCode(code)) throw new ApiError(404, "not-found", "Not found", "Sala inexistente.");
   // limite por rede: impede varrer códigos para descobrir salas existentes
-  const ip = request.headers.get("cf-connecting-ip") ?? "0.0.0.0";
-  const key = "info:" + (await sha256Hex(`${secretOf(env)}|${now.toISOString().slice(0, 13)}|${ip}`));
-  if ((await store.hit(key, now.toISOString())) > MAX_INFO_PER_HOUR) {
-    throw new ApiError(429, "rate-limited", "Too many requests", "Muitas consultas. Tente mais tarde.", { retry_after: 3600 });
+  if (!(await allowed(env.RATE_INFO, await keyOf("info", request, env)))) {
+    throw new ApiError(429, "rate-limited", "Too many requests", "Muitas consultas. Aguarde um minuto.", { retry_after: 60 });
   }
   const res = await env[kind.ns].get(env[kind.ns].idFromName(code)).fetch("https://room/info");
   if (res.status === 404) throw new ApiError(404, "not-found", "Not found", "Sala inexistente.");
@@ -54,19 +58,19 @@ export async function roomSocket(request, env, rawCode, kind = KINDS.cups) {
 }
 
 /* Retorna Response se a rota for de salas, senão null. */
-export async function handleRooms(request, env, store, now = new Date()) {
+export async function handleRooms(request, env) {
   const { pathname } = new URL(request.url);
   const path = pathname.replace(/\/+$/, "");
   try {
     const c = path.match(/^\/api\/v1\/(cups|auctions)$/);
     if (c) {
       if (request.method !== "POST") throw new ApiError(405, "method-not-allowed", "Method not allowed", "Use POST.");
-      return await createRoom(request, env, store, now, KINDS[c[1]]);
+      return await createRoom(request, env, KINDS[c[1]]);
     }
     const m = path.match(/^\/api\/v1\/(cups|auctions)\/([^/]+)\/ws$/);
     if (m && request.method === "GET") return await roomSocket(request, env, m[2], KINDS[m[1]]);
     const i = path.match(/^\/api\/v1\/(cups|auctions)\/([^/]+)$/);
-    if (i && request.method === "GET") return await roomInfo(request, env, store, i[2], KINDS[i[1]], now);
+    if (i && request.method === "GET") return await roomInfo(request, env, i[2], KINDS[i[1]]);
     return null;
   } catch (e) {
     if (e instanceof ApiError) return problem(e, path);

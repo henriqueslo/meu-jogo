@@ -44,7 +44,7 @@ Ver `wrangler.toml` (criar D1, aplicar `schema.sql`, definir o segredo `DAILY_SE
 ## HTTP
 | Método | Caminho | Descrição |
 |---|---|---|
-| POST | `/api/v1/cups` | Cria a sala → **201** `{ code }` (6 chars sem `I L O 0 1`). Limite: **10 salas/hora por rede** (429 + `Retry-After`). |
+| POST | `/api/v1/cups` | Cria a sala → **201** `{ code }` (6 chars sem `I L O 0 1`). Limite: **3 salas/minuto por rede** (429 + `Retry-After: 60`), pelo Rate Limiting binding da Cloudflare (sem gravar no D1). |
 | GET | `/api/v1/cups/{code}/ws` | Upgrade WebSocket. Exige `Origin` = host do site (403 `forbidden-origin`), código válido (404) e `Upgrade: websocket` (426). Sala inexistente recusa o handshake. |
 
 ## Protocolo WebSocket (JSON, `v:1`)
@@ -97,7 +97,7 @@ Erros novos: `bid-too-high`, `already-bid`, `role-filled` (e `bad-message` para 
 
 # Reentrada (voltar à sala)
 
-`GET /api/v1/cups/{code}` e `GET /api/v1/auctions/{code}` → **200** `{ exists: true, phase }` ou **404** (`not-found`). Só diz se a sala existe; não expõe jogadores. Limite: 60 consultas/hora por rede (429), para impedir varredura de códigos.
+`GET /api/v1/cups/{code}` e `GET /api/v1/auctions/{code}` → **200** `{ exists: true, phase }` ou **404** (`not-found`). Só diz se a sala existe; não expõe jogadores. Limite: 20 consultas/minuto por rede (429), para impedir varredura de códigos.
 
 Cliente (`site/js/session.js`, `net.js`):
 - **F5:** o token e a flag `ml_in_room` ficam em `sessionStorage` → a página volta sozinha para a sala.
@@ -125,7 +125,7 @@ O detalhe do motivo (qual termo) não é devolvido, para não ensinar a burlar a
 
 # Retenção e privacidade
 
-Um Cron Trigger diário (`[triggers] crons` em `wrangler.toml`) chama `scheduled()` → `runPurge()` (`worker/retention.js`): apaga entradas do ranking com mais de **90 dias**, zera `ip_hash` de dias anteriores, apaga `metrics` com mais de 90 dias e `rate_limits` com mais de 2 h, e registra `purge_done` com as contagens. Salas de campeonato e de leilão expiram sozinhas após 1 h sem atividade. A Política de Privacidade (`site/privacidade.html`) descreve exatamente isso; `test/privacy.test.js` mantém texto e código alinhados.
+Um Cron Trigger diário (`[triggers] crons` em `wrangler.toml`) chama `scheduled()` → `runPurge()` (`worker/retention.js`): apaga entradas do ranking com mais de **90 dias**, zera `ip_hash` de dias anteriores, apaga `metrics` com mais de 90 dias e as linhas antigas de `rate_limits` (a tabela não é mais usada: os limites de salas vão para o Rate Limiting binding), e registra `purge_done` com as contagens. Salas de campeonato e de leilão expiram sozinhas após 1 h sem atividade. A Política de Privacidade (`site/privacidade.html`) descreve exatamente isso; `test/privacy.test.js` mantém texto e código alinhados.
 
 ---
 

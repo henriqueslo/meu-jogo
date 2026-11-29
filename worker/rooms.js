@@ -53,3 +53,15 @@ export function decideAlarm({ now, ttlAt, deadline }) {
   if (deadline != null && now >= deadline) return "tick";
   return "wait";
 }
+
+/* Menos gravações no storage do Durable Object. O alarme só é regravado quando precisa: um alarme já armado, ainda no
+ * futuro, que toca ANTES (ou na hora) do necessário basta — ao tocar, o jogo reagenda para o horário certo. */
+export const keepAlarm = ({ armed, next, now }) => armed != null && armed > now && armed <= next;
+
+/* O fim da sala (ttlAt) vai no MESMO registro do jogo: uma gravação por mensagem em vez de duas. */
+export const packRoom = (game, ttlAt) => ({ ...game, ttlAt });
+/* `legacyTtl`: salas gravadas antes desta mudança guardavam o prazo numa chave separada. */
+export function unpackRoom(saved, legacyTtl) {
+  const { ttlAt, ...game } = saved;
+  return { game, ttlAt: ttlAt ?? legacyTtl ?? null };
+}

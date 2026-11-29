@@ -133,12 +133,34 @@ test.describe("celular 375px", () => {
     await expect(ranking(page)).toBeHidden();
   });
 
-  test("voltar à home atualiza o Top 5 (por exemplo, depois de enviar o desafio)", async ({ page }) => {
-    const g = new GamePage(page); await g.stubOnlineApi({ board: [] }); await g.open();
+  test("depois de enviar o desafio ao ranking, voltar à home mostra o Top 5 já atualizado", async ({ page }) => {
+    const g = new GamePage(page); await g.stubOnlineApi({ board: [] });
+    await page.route("**/api/v1/daily/entries", (r) => r.fulfill({ status: 201, json: { rank: 6, entry: {} } }));
+    await g.open();
     await expect(ranking(page)).toBeHidden();                                    // ninguém no ranking quando a página abriu
-    await page.route("**/api/v1/daily/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }));   // entrou gente
+    await g.typeName("Time Teste");
+    await page.getByRole("button", { name: /Jogar o desafio/ }).click();
+    await g.draftAll();
+    await page.getByRole("button", { name: /Disputar o Major/ }).click();
+    await page.getByRole("button", { name: /Simular até o fim/ }).click();
+    await page.getByRole("button", { name: /Enviar ao ranking/ }).click();
+    await expect(page.getByText(/Enviado! Você está em #6/)).toBeVisible();
+    await page.route("**/api/v1/daily/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }));   // o ranking mudou
     await page.getByRole("link", { name: /Minha LineUp/i }).click();
     await expect(ranking(page).getByRole("listitem")).toHaveCount(5);
+  });
+
+  test("voltar várias vezes à home NÃO pede o ranking de novo a cada volta (poupa cota da API)", async ({ page }) => {
+    const g = new GamePage(page); let pedidos = 0;
+    await g.stubOnlineApi({ board: BOARD7 });
+    await page.route("**/api/v1/daily/leaderboard**", (r) => { pedidos++; r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }); });
+    await g.open();
+    await expect(ranking(page).getByRole("listitem")).toHaveCount(5);
+    const inicial = pedidos;
+    expect(inicial).toBe(1);
+    for (let i = 0; i < 4; i++) await page.getByRole("link", { name: /Minha LineUp/i }).click();
+    await expect(ranking(page).getByRole("listitem")).toHaveCount(5);            // continua à mostra
+    expect(pedidos, "voltar à home não refaz o pedido dentro dos 30 s de cache da API").toBe(inicial);
   });
 
   test("'Ver mais' abre a página do ranking completo", async ({ page }) => {
