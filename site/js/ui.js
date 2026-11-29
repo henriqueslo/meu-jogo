@@ -444,9 +444,15 @@ async function initDaily() {
 }
 
 /* O Top 5 só aparece se houver gente (e ocupa pouco espaço). Recarrega a cada volta à home. */
+/* A API deixa o ranking 30 s em cache: pedir de novo a cada volta à home só gasta cota. Só pede antes disso logo depois
+ * de a pessoa enviar o desafio (aí quer se ver já). */
+const TOP5_MS = 30_000;
+let top5At = 0, top5Dirty = false;
 async function refreshTop5() {
   if (!state.daily) return;
-  const rows = await fetchBoard(state.daily.day, 5, { fresh: true });
+  if (!top5Dirty && Date.now() - top5At < TOP5_MS) return;
+  const fresh = top5Dirty; top5Dirty = false; top5At = Date.now();
+  const rows = await fetchBoard(state.daily.day, 5, { fresh });
   if (rows && rows.length) {
     $("top5-list").innerHTML = topFiveHTML(rows, esc);
     $("daily-board-start").hidden = false;
@@ -467,12 +473,12 @@ function dailySection() {
     const r = await submitEntry({ teamName: state.teamName, style: state.style, draft: actionsToLog(state.draft.actions) });
     const msg = $("daily-msg");
     if (r.ok) {
-      markPlayed(state.daily.day);
+      markPlayed(state.daily.day); top5Dirty = true;
       msg.textContent = `✅ Enviado! Você está em #${r.rank} hoje.`;
       btn.remove();
     } else {
       msg.textContent = r.status === 409 ? "Você já participou do desafio de hoje." : `Não foi possível enviar: ${r.detail}`;
-      if (r.status === 409) { markPlayed(state.daily.day); btn.remove(); } else btn.disabled = false;
+      if (r.status === 409) { markPlayed(state.daily.day); top5Dirty = true; btn.remove(); } else btn.disabled = false;
     }
     $("daily-board").innerHTML = boardHTML(await fetchBoard(state.daily.day, 10), esc);
   });

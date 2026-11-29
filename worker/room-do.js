@@ -5,7 +5,7 @@ import { DurableObject } from "cloudflare:workers";
 import { GameError } from "../site/js/engine.js";
 import { Cup } from "./cup.js";
 import { Auction } from "./auction.js";
-import { makeBucket, MAX_MESSAGE_BYTES, nextAlarm, decideAlarm } from "./rooms.js";
+import { makeBucket, MAX_MESSAGE_BYTES, nextAlarm, decideAlarm, keepAlarm, packRoom, unpackRoom } from "./rooms.js";
 import { log } from "./log.js";
 
 const TTL_MS = 60 * 60 * 1000;      // sala some após 1 h sem atividade
@@ -20,12 +20,16 @@ class GameRoom extends DurableObject {
     super(ctx, env);
     this.game = null;
     this.ttlAt = null;                  // quando a sala expira (1 h depois da última atividade de um jogador)
+    this.alarmAt = null;                // alarme já armado (para não regravar o mesmo alarme a cada mensagem)
     this.buckets = new WeakMap();
     this.flagged = new WeakSet();       // sockets já registrados no log (1 linha por conexão, não por mensagem)
     ctx.blockConcurrencyWhile(async () => {
       const saved = await ctx.storage.get("game");
-      if (saved) this.game = this.Logic.fromJSON(saved);
-      this.ttlAt = (await ctx.storage.get("ttlAt")) ?? null;
+      if (saved) {
+        const legacy = saved.ttlAt === undefined ? await ctx.storage.get("ttlAt") : undefined;   // formato antigo: prazo em chave separada
+        const { game, ttlAt } = unpackRoom(saved, legacy);
+        this.game = this.Logic.fromJSON(game); this.ttlAt = ttlAt;
+      }
     });
   }
 
@@ -82,8 +86,9 @@ class GameRoom extends DurableObject {
         }
         ws.serializeAttachment({ slot });
         log("player_joined", { kind: this.Logic.name, slot, reconnected: tk === token });
-        await this.#save();
-        await this.#clock();                                     // quem voltou deixa de contar como offline
+        if (tk === token) this.ttlAt = Date.now() + TTL_MS;      // quem já estava na sala só renova o prazo (em memória, sem gravar)
+        else await this.#save();
+        await this.#clock();                                     // quem voltou deixa de contar como offline (grava se algo mudou)
         this.#send(ws, { t: "welcome", v: 1, slot, token: tk, code: this.game.code });
       } else {
         if (msg?.t === "hello") throw new GameError("bad-message", "Já identificado.");
@@ -109,6 +114,7 @@ class GameRoom extends DurableObject {
   async webSocketError() { this.#broadcast(); }
 
   async alarm() {
+    this.alarmAt = null;                // este alarme acabou de tocar
     if (!this.game) return;
     const what = decideAlarm({ now: Date.now(), ttlAt: this.ttlAt, deadline: this.game.nextDeadline?.() ?? null });
     if (what === "expire") {            // TTL: apaga a sala
@@ -136,13 +142,16 @@ class GameRoom extends DurableObject {
   }
 
   async #save({ activity = true } = {}) {
-    await this.ctx.storage.put("game", this.game.toJSON());
-    if (activity || this.ttlAt == null) { this.ttlAt = Date.now() + TTL_MS; await this.ctx.storage.put("ttlAt", this.ttlAt); }
+    if (activity || this.ttlAt == null) this.ttlAt = Date.now() + TTL_MS;
+    await this.ctx.storage.put("game", packRoom(this.game.toJSON(), this.ttlAt));      // jogo + fim da sala: 1 gravação
     await this.#schedule();
   }
 
   async #schedule() {
-    await this.ctx.storage.setAlarm(nextAlarm({ ttlAt: this.ttlAt, deadline: this.game?.nextDeadline?.() ?? null }));
+    const next = nextAlarm({ ttlAt: this.ttlAt, deadline: this.game?.nextDeadline?.() ?? null });
+    if (keepAlarm({ armed: this.alarmAt, next, now: Date.now() })) return;               // o alarme armado acorda a tempo
+    this.alarmAt = next;
+    await this.ctx.storage.setAlarm(next);
   }
 
   /* Abuso: registra UMA vez por conexão. Depois de fechada, a fila de mensagens já enviadas

@@ -23,7 +23,6 @@ export function metricFor(method, pathname, status) {
     if (status === 409) return "daily_duplicate";
   }
   if (/\/:code\/ws$/.test(route)) {
-    if (status === 101) return "ws_connected";
     if (status === 403) return "ws_forbidden_origin";
   }
   return null;

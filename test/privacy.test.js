@@ -34,7 +34,7 @@ test("o código não usa cookies (a política diz que não define cookies própr
 test("prazos da política = constantes do código", () => {
   assert.equal(RETENTION_DAYS, 90); assert.equal(METRICS_RETENTION_DAYS, 90); assert.equal(RATE_LIMIT_RETENTION_HOURS, 2);
   assert.match(policy, /90 dias/);
-  assert.match(policy, /2 horas/);
+  assert.match(policy, /janela de 1 minuto/);          // limite de salas: contador temporário da Cloudflare, não fica no nosso banco
   assert.equal(ACTIVE_TTL_MS, 55 * 60 * 1000); assert.match(policy, /55 minutos/);
   assert.match(read("worker/room-do.js"), /const TTL_MS = 60 \* 60 \* 1000;/);   // sala: 1 hora
   assert.match(policy, /1 hora/);

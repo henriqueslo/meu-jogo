@@ -33,7 +33,7 @@
     <tbody>
       <tr><td>Nome de time, jogadores escolhidos, estilo, resultado e identificador anônimo</td><td>Você participa do Desafio diário</td><td>Servidor (banco de dados da Cloudflare)</td><td><strong>90 dias</strong>, depois é apagado automaticamente</td></tr>
       <tr><td>Hash irreversível do seu IP (com sal diário)</td><td>Desafio diário, para limitar abuso</td><td>Servidor</td><td>Só no próprio dia; <strong>zerado a partir do dia seguinte</strong></td></tr>
-      <tr><td>Hash irreversível do seu IP</td><td>Criar sala ou consultar uma sala, para limitar abuso</td><td>Servidor</td><td>2 horas</td></tr>
+      <tr><td>Hash irreversível do seu IP</td><td>Criar sala ou consultar uma sala, para limitar abuso</td><td>Limitador de uso da Cloudflare (contador temporário; não fica no nosso banco)</td><td>Cerca de 1 minuto (janela de 1 minuto)</td></tr>
       <tr><td>Nome de time, escolhas e estilo</td><td>Você cria ou entra em um campeonato ou leilão</td><td>Memória e armazenamento temporário da sala (Cloudflare)</td><td>Apagado após <strong>1 hora</strong> sem atividade na sala</td></tr>
       <tr><td>Contadores agregados de uso (ex.: “salas criadas hoje”)</td><td>Uso dos modos online</td><td>Servidor</td><td>90 dias; <strong>não contêm dados pessoais</strong></td></tr>
       <tr><td>Registros técnicos de funcionamento (ex.: “um jogador entrou”), sem IP, sem nome e sem identificador</td><td>Uso dos modos online</td><td>Registros da Cloudflare</td><td>Poucos dias, conforme a Cloudflare</td></tr>

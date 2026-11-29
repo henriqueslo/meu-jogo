@@ -16,7 +16,7 @@ export default {
     const { pathname } = new URL(request.url);
     if (!pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     const store = d1Store(env.DB);
-    const res = (await handleRooms(request, env, store)) ?? (await handle(request, env, store));
+    const res = (await handleRooms(request, env)) ?? (await handle(request, env, store));
     ctx.waitUntil(observe(request, res, store));
     return res;
   },
