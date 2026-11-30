@@ -7,6 +7,7 @@ import { handle, memoryStore, seedForDay, dayOf } from "../worker/handler.js";
 const env = { DAILY_SECRET: "test-secret-0123456789" };
 const NOW = new Date("2026-08-10T15:00:00Z");
 const DAY = dayOf(NOW);
+const SEED = await seedForDay(DAY, env);                       // a seed do dia é calculada com HMAC (assíncrono)
 const uuid = () => crypto.randomUUID();
 
 /* Joga um draft honesto como o cliente faria, usando `refreshPlan` atualizações por vaga. */
@@ -27,15 +28,15 @@ function honestDraft(seed, refreshPlan = [0, 1, 2, 3, 0]) {
 }
 const post = (body, store, headers = {}, raw) =>
   handle(new Request("http://x/api/v1/daily/entries", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4", ...headers }, body: raw ?? JSON.stringify(body) }), env, store, NOW);
-const entry = (over = {}) => ({ player_id: uuid(), team_name: "Falcons BR", style: "rush", draft: honestDraft(seedForDay(DAY, env)), ...over });
+const entry = (over = {}) => ({ player_id: uuid(), team_name: "Falcons BR", style: "rush", draft: honestDraft(SEED), ...over });
 
 test("verifyDraft aceita draft honesto e devolve picks por papel", () => {
-  const picks = verifyDraft(seedForDay(DAY, env), honestDraft(seedForDay(DAY, env)));
+  const picks = verifyDraft(SEED, honestDraft(SEED));
   assert.deepEqual(Object.keys(picks).sort(), [...ROLES].sort());
 });
 
 test("verifyDraft rejeita: escolha fora da oferta, refreshes>3, tamanho errado", () => {
-  const seed = seedForDay(DAY, env), d = honestDraft(seed);
+  const seed = SEED, d = honestDraft(seed);
   assert.throws(() => verifyDraft(seed, d.slice(0, 4)));
   assert.throws(() => verifyDraft(seed, d.map((s, i) => (i === 0 ? { ...s, refreshes: 4 } : s))));
   assert.throws(() => verifyDraft(seed, d.map((s, i) => (i === 2 ? { ...s, lineupId: "x" } : s))));
@@ -107,7 +108,7 @@ test("400/413/415: JSON inválido, corpo grande, content-type errado", async () 
 test("leaderboard ordenado (tier, vitórias, menor força); limit máx 50", async () => {
   const s = memoryStore();
   for (let i = 0; i < 4; i++) {
-    await post(entry({ team_name: "T" + i, style: ["rush", "tatico", "aim", "rush"][i], draft: honestDraft(seedForDay(DAY, env), [i % 4, 0, 0, 0, 0]) }), s, { "cf-connecting-ip": "8.8.8." + i });
+    await post(entry({ team_name: "T" + i, style: ["rush", "tatico", "aim", "rush"][i], draft: honestDraft(SEED, [i % 4, 0, 0, 0, 0]) }), s, { "cf-connecting-ip": "8.8.8." + i });
   }
   const r = await (await handle(new Request("http://x/api/v1/daily/leaderboard?limit=999"), env, s, NOW)).json();
   assert.equal(r.day, DAY); assert.ok(r.data.length <= 50);

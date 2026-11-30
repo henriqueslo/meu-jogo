@@ -143,3 +143,11 @@ Limites que importam (confira os valores atuais em developers.cloudflare.com): W
 - **Durable Object:** 1 gravação por mensagem (o jogo e o fim da sala vão no mesmo registro) e o alarme só é regravado quando muda. Quem reconecta só renova o prazo em memória.
 - **Worker:** abrir a home faz 2 chamadas (`/daily`, com cache de até 60 s sem atravessar a meia-noite, e o ranking, com 30 s). Voltar à home não repete o pedido do ranking dentro de 30 s, a não ser logo depois de enviar o desafio.
 - A tabela `rate_limits` ficou sem uso. Quando quiser, apague-a: `wrangler d1 execute minhalineup --remote --command "DROP TABLE IF EXISTS rate_limits"` (e tire o passo dela de `worker/retention.js`).
+
+## Girar o segredo do Desafio (`DAILY_SECRET`)
+
+A seed do Desafio de cada dia é um HMAC do dia com esse segredo. Girar o segredo (a cada alguns meses, ou se houver suspeita de vazamento) muda a seed do dia **atual** na hora: quem estava no meio de um draft vê "o desafio foi renovado" ao enviar e joga de novo. As entradas já gravadas no ranking não são afetadas. Também muda o hash de IP do dia e a chave do limitador de salas (o limite diário de 5 envios por rede recomeça uma vez).
+
+1. Gere um valor aleatório (32 bytes) e **não o cole em chat, issue ou commit**.
+2. `npx wrangler secret put DAILY_SECRET` e cole o valor quando o programa pedir.
+3. Confira `GET /api/v1/daily`: a `seed` muda. Faça isso de preferência fora do horário de pico.
