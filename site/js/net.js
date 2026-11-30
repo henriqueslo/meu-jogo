@@ -65,16 +65,19 @@ export function connect({ kind, code, name, onState, onNotice, onStatus }) {
   const remember = () => { const st = ls(); if (st && token) saveActive(st, { kind, code, name, token }); };  // renova o prazo a cada atividade
 
   function open() {
+    if (leaving) return;                                // saiu (leave/detach): nenhuma conexão nova nasce depois disso
     clearTimeout(timer);
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    sock = new WebSocket(`${proto}//${location.host}/api/v1/${kind}/${code}/ws`);
+    const me = sock = new WebSocket(`${proto}//${location.host}/api/v1/${kind}/${code}/ws`);
     sock.addEventListener("open", () => {
+      if (leaving || me !== sock) { try { me.close(); } catch { /* ok */ } return; }   // conexão fantasma: não se identifica
       tries = 0; ss((s) => s.setItem(IN_ROOM, `${kind}:${code}`));
       send({ t: "hello", name, token: getToken(kind, code) });
     });
     sock.addEventListener("message", (e) => {
+      if (leaving || me !== sock) return;                // nada de uma conexão que já foi largada chega à tela
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === "welcome") { token = m.token; setToken(kind, code, token); remember(); }
+      if (m.t === "welcome") { token = m.token; setToken(kind, code, token); remember(); onStatus(""); }   // voltou: some o "Reconectando…"
       else if (m.t === "state") { remember(); onState(m); }
       else if (m.t === "error") {
         onNotice(m.detail || "Erro.");
@@ -82,7 +85,7 @@ export function connect({ kind, code, name, onState, onNotice, onStatus }) {
       }
     });
     sock.addEventListener("close", async (e) => {
-      if (leaving) return;
+      if (leaving || me !== sock) return;
       if (e.code === 1000) { forget(); return onNotice("A sala foi encerrada (1 hora sem atividade)."); }
       if (e.code === 4000) return onNotice("Esta sala foi aberta em outra aba.");
       if (e.code === 4013 || e.code === 4009 || e.code === 4008) return onNotice("Conexão encerrada pelo servidor.");
@@ -100,7 +103,8 @@ export function connect({ kind, code, name, onState, onNotice, onStatus }) {
     clearToken(kind, code); ss((s) => s.removeItem(IN_ROOM));
   }
 
-  const send = (obj) => { if (sock && sock.readyState === 1) sock.send(JSON.stringify(obj)); };
+  /* true = a mensagem saiu; false = a conexão não está aberta e ela foi descartada (quem chama decide o que mostrar). */
+  const send = (obj) => { if (!(sock && sock.readyState === 1)) return false; sock.send(JSON.stringify(obj)); return true; };
   open();
   return {
     send,

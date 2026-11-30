@@ -76,6 +76,7 @@ class GameRoom extends DurableObject {
     try { msg = JSON.parse(data); } catch { return this.#send(ws, { t: "error", code: "bad-json", detail: "JSON inválido." }); }
     const att = ws.deserializeAttachment() ?? { slot: null };
 
+    let moved = false;                   // o relógio andou antes desta mensagem (e isso já foi gravado)
     try {
       if (att.slot == null) {
         if (msg?.t !== "hello") return ws.close(CLOSE.BAD_HELLO, "envie hello primeiro");
@@ -92,6 +93,7 @@ class GameRoom extends DurableObject {
         this.#send(ws, { t: "welcome", v: 1, slot, token: tk, code: this.game.code });
       } else {
         if (msg?.t === "hello") throw new GameError("bad-message", "Já identificado.");
+        moved = await this.#clock();     // o alarme pode ter atrasado: prazo vencido fecha o lote ANTES de olhar esta mensagem
         const before = this.game.phase;
         this.game.apply(att.slot, msg, { connected: this.#connected(), now: Date.now() });
         if (before !== "done" && this.game.phase === "done") log("game_done", { kind: this.Logic.name });
@@ -99,7 +101,7 @@ class GameRoom extends DurableObject {
         await this.#save();
       }
     } catch (e) {
-      if (e instanceof GameError) this.#send(ws, { t: "error", code: e.code, detail: e.message });
+      if (e instanceof GameError) { this.#send(ws, { t: "error", code: e.code, detail: e.message }); if (moved) this.#broadcast(); }
       else { log("error", { where: "room", kind: this.Logic.name, message: String(e?.message ?? e) }, "error"); this.#send(ws, { t: "error", code: "internal", detail: "Erro interno." }); }
       return;
     }
@@ -130,10 +132,11 @@ class GameRoom extends DurableObject {
   /* Deixa o relógio do jogo andar (prazos vencidos, quem caiu) e guarda se algo mudou. Não renova o TTL:
    * só a atividade de um jogador mantém a sala viva. */
   async #clock() {
-    if (!this.game?.tick) return;
+    if (!this.game?.tick) return false;
     const before = this.game.phase;
-    if (this.game.tick(Date.now(), this.#connected())) { this.#logCancel(before); await this.#save({ activity: false }); }
-    else await this.#schedule();
+    if (this.game.tick(Date.now(), this.#connected())) { this.#logCancel(before); await this.#save({ activity: false }); return true; }
+    await this.#schedule();
+    return false;
   }
 
   /* Leilão cancelado por desistência: uma linha de log (só o motivo, nunca o nome de quem saiu). */
