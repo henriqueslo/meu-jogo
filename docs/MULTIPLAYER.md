@@ -53,7 +53,7 @@ Substituiu o antigo duelo 1×1 como segundo modo do bloco Multiplayer (cartão �
 - 2 a 5 jogadores humanos (sem bots no leilão). Cada um começa com **100 moedas** e precisa fechar um time de 5: AWP, IGL, Entry, Support e Rifler.
 - Um jogador histórico por vez na tela (nick, papel, país, time/ano, rating da época).
 - **Lance fechado e simultâneo (“no escuro”):** cada jogador escolhe um valor ou **passa** (ninguém é obrigado a dar lance); os lances só são revelados juntos e quem pagar mais leva. Depois da revelação todos veem quanto cada um pagou.
-- **Tempo por jogador:** ~15 s, definido pelo servidor; quem não responde conta como “passou”. Se todos já enviaram, a revelação é imediata.
+- **Tempo por jogador:** ~15 s, definido pelo servidor, mais uma folga de rede de 0,5 s (`BID_GRACE_MS`): o relógio do jogador zera um pouco depois do do servidor, então um lance dado no último instante ainda vale. Quem não responde conta como “passou”. Se todos os que PODEM dar lance já enviaram, a revelação é imediata; quem está offline e ainda não enviou é esperado até o prazo (recarregar a página não custa o lote), e passados 20 s offline o leilão é cancelado.
 - **Todos passam / ninguém dá lance:** o jogador é descartado e vem o próximo.
 
 **Regras para o jogo não travar**

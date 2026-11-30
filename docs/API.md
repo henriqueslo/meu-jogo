@@ -133,4 +133,6 @@ Um Cron Trigger diário (`[triggers] crons` em `wrangler.toml`) chama `scheduled
 
 Nova mensagem do cliente: `{ "t": "undo" }`. Desfaz a última escolha (e as atualizações feitas depois dela); as ofertas voltam **iguais** às de antes. Permitida só na fase `draft` e **antes de o estilo ser fixado** (depois: erro `style-locked`; sem escolhas: `nothing-to-undo`). A visão do jogador (`you`) ganhou `canUndo: boolean`.
 
+**Prazo do lance:** o servidor fecha o lote em `deadline + BID_GRACE_MS` (500 ms); `msLeft` mostra só até o `deadline`. Lance (`bid`/`pass`) depois disso responde `bad-phase` ("O prazo deste leilão acabou."), mesmo que o alarme tenha atrasado: antes de cada mensagem o servidor põe o relógio em dia.
+
 **Leilão cancelado** (`phase: "cancelled"`): quando alguém clica em Sair (`quit`) ou fica offline por mais de 20 s (`AWAY_MS` em `worker/auction.js`), todos recebem `{ phase: "cancelled", code, you: { slot }, cancelled: { slot, name, why } }` (`why`: `"quit"` ou `"offline"`) e qualquer mensagem seguinte responde o erro `cancelled`. O cliente apaga a sala guardada e volta à home mostrando o aviso.

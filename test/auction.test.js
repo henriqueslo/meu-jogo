@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LINEUPS, ROLES } from "../site/js/data.js";
 import { GameError, mulberry32 } from "../site/js/engine.js";
-import { Auction, buildPool, MIN_PLAYERS, MAX_PLAYERS, START_COINS, LOTS_PER_PLAYER, BID_MS, REVEAL_MS, AWAY_MS } from "../worker/auction.js";
+import { Auction, buildPool, MIN_PLAYERS, MAX_PLAYERS, START_COINS, LOTS_PER_PLAYER, BID_MS, BID_GRACE_MS, REVEAL_MS, AWAY_MS } from "../worker/auction.js";
 
 const T0 = 1_000_000;
 const ALL = [true, true, true, true, true];
@@ -70,7 +70,7 @@ test("início: todos com 100 moedas, 1º leilão aberto com prazo de 15 s e a vi
   const v = view(a, 0);
   assert.equal(v.kind, "auction"); assert.equal(v.phase, "auction"); assert.equal(v.step, "bidding");
   assert.equal(v.idx, 1); assert.equal(v.total, LOTS_PER_PLAYER * 3);
-  assert.equal(v.msLeft, BID_MS); assert.equal(a.nextDeadline(), T0 + BID_MS);
+  assert.equal(v.msLeft, BID_MS); assert.equal(a.nextDeadline(), T0 + BID_MS + BID_GRACE_MS);
   assert.ok(v.lot.nick && ROLES.includes(v.lot.role) && v.lot.forca > 0);
   assert.equal(v.you.coins, START_COINS); assert.equal(v.you.maxBid, START_COINS - 4);
   assert.equal(v.you.canBid, true); assert.equal(v.last, null);
@@ -210,7 +210,8 @@ test("prazo: ao fim de 15 s quem não respondeu conta como passou; a revelação
   apply(a, 0, { t: "bid", amount: 20 });
   assert.equal(a.tick(T0 + BID_MS - 1, ALL), false); assert.equal(view(a, 0, T0 + BID_MS - 1).step, "bidding");
   assert.equal(view(a, 0, T0 + BID_MS - 1).msLeft, 1);
-  assert.equal(a.tick(T0 + BID_MS, ALL), true);
+  assert.equal(a.tick(T0 + BID_MS + BID_GRACE_MS - 1, ALL), false);                // folga de rede depois do 0 s mostrado
+  assert.equal(a.tick(T0 + BID_MS + BID_GRACE_MS, ALL), true);
   assert.equal(view(a, 0, T0 + BID_MS).last.winner, 0);                            // os outros 2 passaram por falta de resposta
   assert.equal(a.tick(T0 + BID_MS + REVEAL_MS - 1, ALL), false);
   assert.equal(a.tick(T0 + BID_MS + REVEAL_MS, ALL), true);
@@ -226,19 +227,18 @@ test("depois de uma pausa longa (hibernação) o tick põe tudo em dia, sem pula
   for (let s = 0; s < 2; s++) assert.equal(Object.keys(view(a, s).you.squad).length, 5);   // todos passaram: vagas completadas de graça
 });
 
-test("jogador desconectado não segura a revelação (conta como passou)", () => {
+test("jogador desconectado NÃO fecha o lote por ele: quem pode dar lance e está offline é esperado até o prazo (F5 não perde o lote)", () => {
   const a = begun(3);
   const off = [true, true, false];
   apply(a, 0, { t: "bid", amount: 5 }, T0, off); apply(a, 1, { t: "bid", amount: 6 }, T0 + 1000, off);
-  assert.equal(view(a, 0, T0 + 1000, off).step, "reveal");
-  const b = begun(3);                                                              // e se ele cai DEPOIS de os outros enviarem
-  apply(b, 0, { t: "bid", amount: 5 }); apply(b, 1, { t: "bid", amount: 6 });
-  assert.equal(view(b, 0).step, "bidding");
-  assert.equal(b.tick(T0 + 2000, off), true);
-  assert.equal(view(b, 0, T0 + 2000, off).step, "reveal");
+  assert.equal(view(a, 0, T0 + 1000, off).step, "bidding");
+  a.tick(T0 + 2000, off);                                                          // anota que o 2 saiu (não fecha nada)
+  assert.equal(view(a, 0, T0 + 2000, off).step, "bidding");
+  assert.equal(a.tick(T0 + BID_MS + BID_GRACE_MS, off), true);                     // sem resposta: conta como passou no prazo
+  assert.equal(view(a, 0, T0 + BID_MS + BID_GRACE_MS, off).step, "reveal");
 });
 
-test("se só sobram desconectados que poderiam dar lance, o leilão fecha na hora; se NINGUÉM está conectado, não queima lotes", () => {
+test("se NINGUÉM está conectado, não queima lotes; e quem já tem o papel (e está offline) não segura nada", () => {
   const a = begun(2, 11);
   const r0 = view(a, 0).lot.role;
   apply(a, 0, { t: "bid", amount: 10 }); apply(a, 1, { t: "pass" });
@@ -248,7 +248,7 @@ test("se só sobram desconectados que poderiam dar lance, o leilão fecha na hor
   assert.equal(a.tick(now + 100, [true, true]), false);                // o 1 está conectado: tem que esperar por ele
   a.tick(now + 200, [false, false]);                                   // ninguém conectado (queda geral): só anota; o lote não é queimado
   assert.equal(view(a, 0, now + 200).step, "bidding");
-  assert.equal(a.tick(now + 300, [true, false]), true);                // o 1 caiu e só o 0 (que não pode) está online: fecha já
+  apply(a, 1, { t: "pass" }, now + 300, [false, true]);                // o único que podia responde; o 0 (offline) não poderia dar lance
   assert.equal(view(a, 0, now + 300).step, "reveal"); assert.equal(view(a, 0, now + 300).last.winner, null);
 });
 

@@ -25,6 +25,10 @@ export const MAX_PLAYERS = 5;
 export const START_COINS = 100;
 export const LOTS_PER_PLAYER = 10;
 export const BID_MS = 15_000;          // prazo para dar o lance
+/* Folga de rede: o relógio do jogador começa a contar quando o estado CHEGA, então ele zera um pouco depois do servidor,
+ * e um lance dado no último instante chega depois. O servidor só fecha o lote nesta folga depois do prazo mostrado
+ * (a revelação continua contando a partir do prazo, então o ritmo do leilão não muda). */
+export const BID_GRACE_MS = 500;
 export const REVEAL_MS = 5_000;        // tempo para ler a revelação antes do próximo leilão
 /* Quanto tempo um jogador pode ficar offline durante o leilão antes de o leilão ser CANCELADO para todos. Dá para
  * recarregar a página ou perder o sinal por um instante; passou disso, ninguém fica esperando quem desistiu. */
@@ -120,13 +124,16 @@ export class Auction {
   }
   _eligible(slot, sq) { return !sq[slot][this.pool[this.idx].role]; }
 
-  /* Fechar antes do prazo: todos os que PODEM dar lance e estão conectados já enviaram (quem caiu conta como
-   * passou). Se NINGUÉM está conectado não fecha (uma queda geral de rede não pode queimar lotes). */
-  _shouldCloseEarly(connected) {
-    if (!this.players.some((_, s) => connected[s])) return false;
+  /* Fechar antes do prazo: todos os que PODEM dar lance já enviaram. Quem está offline e ainda não enviou é ESPERADO
+   * (recarregar a página não pode custar o lote); se ele não voltar, o lote fecha no prazo e, passada a tolerância
+   * (AWAY_MS), o leilão é cancelado. */
+  _shouldCloseEarly() {
     const sq = this._squads();
-    return this.players.map((_, s) => s).filter((s) => this._eligible(s, sq) && connected[s]).every((s) => s in this.bids);
+    return this.players.map((_, s) => s).filter((s) => this._eligible(s, sq)).every((s) => s in this.bids);
   }
+
+  /* Quando o lote em andamento fecha: o prazo mostrado + a folga de rede. */
+  _closeAt() { return this.step === "bidding" ? this.deadline + BID_GRACE_MS : this.deadline; }
 
   /* ------------------------------ andamento do leilão ------------------------------ */
   /* Abre o leilão `idx` (pulando os que ninguém pode disputar) ou encerra tudo. `now` = quando ele abre. */
@@ -190,9 +197,12 @@ export class Auction {
         if (slot !== 0) throw new GameError("not-host", "Só o dono da sala pode iniciar.");
         if (this.players.length < MIN_PLAYERS) throw new GameError("not-enough", `Precisa de pelo menos ${MIN_PLAYERS} jogadores.`);
         this.started = true; this.n = this.players.length; this.idx = 0; this._pool = null;
-        this._openLot(now); return;
+        this._openLot(now);
+        this.tick(now, connected);                     // quem já está offline começa a contar a tolerância desde já
+        return;
       case "bid": case "pass": {
         if (this.phase !== "auction" || this.step !== "bidding") throw new GameError("bad-phase", "Não há leilão aberto para dar lance.");
+        if (now >= this._closeAt()) throw new GameError("bad-phase", "O prazo deste leilão acabou.");   // o alarme pode ter atrasado
         const sq = this._squads(), why = this._why(slot, sq);
         if (why === "submitted") throw new GameError("already-bid", "Você já enviou o seu lance neste leilão.");
         if (why === "role-filled") throw new GameError("role-filled", "Você já tem esse papel no elenco.");
@@ -203,7 +213,7 @@ export class Auction {
           amount = msg.amount;
         }
         this.bids[slot] = amount; this.bidTimes[slot] = now;
-        if (this._shouldCloseEarly(connected)) this._reveal(now);
+        if (this._shouldCloseEarly()) this._reveal(now);
         return;
       }
       case "style":
@@ -244,8 +254,8 @@ export class Auction {
     if (saiu) { this._cancel(Number(saiu[0]), "offline"); return true; }
     for (let guard = 0; guard < 1000 && this.phase === "auction"; guard++) {
       if (this.step === "bidding") {
-        if (now >= this.deadline) { this._reveal(this.deadline); changed = true; continue; }
-        if (this._shouldCloseEarly(connected)) { this._reveal(now); changed = true; continue; }
+        if (now >= this._closeAt()) { this._reveal(this.deadline); changed = true; continue; }
+        if (this._shouldCloseEarly()) { this._reveal(now); changed = true; continue; }
         break;
       }
       if (this.step === "reveal" && now >= this.deadline) { const at = this.deadline; this.idx++; this._openLot(at); changed = true; continue; }
@@ -258,7 +268,7 @@ export class Auction {
   nextDeadline() {
     if (this.phase !== "auction") return null;
     const desde = Object.values(this.away);                                  // o relógio também acorda para cancelar a tempo
-    return desde.length ? Math.min(this.deadline, Math.min(...desde) + AWAY_MS) : this.deadline;
+    return desde.length ? Math.min(this._closeAt(), Math.min(...desde) + AWAY_MS) : this._closeAt();
   }
 
   _maybeBegin() {

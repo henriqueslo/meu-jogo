@@ -35,6 +35,7 @@ let onExit = () => {};
 
 /* Leilão: o que a pessoa digita e o relógio do cliente (o servidor diz quanto falta; o resto é contagem local). */
 let bidText = "", lastKey = null, lastIdx = null;
+let bidPending = false;                                                     // lance enviado, esperando o servidor responder (o botão fica travado só até aí)
 const URGENTE_MS = 5000;
 let podeUrgir = false;                                                      // o alerta só vale enquanto se dá lance (não na revelação)
 let ticker = null, deadlineAt = 0, totalMs = 0, timerKey = "";
@@ -43,19 +44,26 @@ export const createCup = () => createRoomOf("cups");
 export const createAuction = () => createRoomOf("auctions");
 
 function openRoom(k, { code, name, exit }) {
+  if (conn) { conn.detach(); conn = null; }                                  // nunca duas conexões ao mesmo tempo (a antiga disputaria o token e derrubaria a nova)
   kind = k;
   myCode = normalizeCode(code); myName = name; onExit = exit; view = null; notice = ""; pendingStyle = DEFAULT_STYLE;
-  bidText = ""; lastKey = null; lastIdx = null;
+  bidText = ""; lastKey = null; lastIdx = null; bidPending = false;
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $("screen-cup").classList.add("active");
   render();
   startTicker();
-  conn = connect({ kind: k, code: myCode, name, onState: (s) => { if (s.phase === "cancelled") return cancelado(s); view = s; render(); }, onNotice: (t) => { notice = t; render(); }, onStatus: (t) => { notice = t; render(); } });
+  conn = connect({ kind: k, code: myCode, name, onState: (s) => { if (s.phase === "cancelled") return cancelado(s); view = s; render(); }, onNotice: (t) => { bidPending = false; notice = t; render(); }, onStatus: (t) => { if (t) bidPending = false; notice = t; render(); } });
 }
 export const openCup = (a) => openRoom("cups", a);
 export const openAuction = (a) => openRoom("auctions", a);
 
-const send = (obj) => { notice = ""; conn && conn.send(obj); };
+/* Manda a intenção ao servidor. Devolve false (e avisa na tela) se a conexão não está aberta: nada se perde em silêncio. */
+const send = (obj) => {
+  const ok = conn ? conn.send(obj) : false;
+  notice = ok ? "" : "Sem conexão com a sala. Tentando reconectar…";
+  const n = $("room-notice"); if (n) n.textContent = notice;
+  return ok;
+};
 const leave = () => {
   const emLeilao = kind === "auctions" && view?.phase === "auction";                // sair no meio do leilão cancela para todos
   if (emLeilao && !window.confirm("Sair cancela o leilão para todos os jogadores. Sair mesmo?")) return;
@@ -72,6 +80,11 @@ function cancelado(s) {
 }
 /* Sai da tela sem encerrar a sessão da sala (o logo leva à home; a sala continua guardada para "voltar"). */
 export function closeCup() { stopTicker(); conn && conn.detach(); conn = null; view = null; }
+/* Voltar ao início no meio do leilão aberto deixa a pessoa fora da disputa: sem ela por 20 s, o leilão é cancelado para todos. */
+export function podeIrParaHome() {
+  if (!conn || kind !== "auctions" || view?.phase !== "auction") return true;
+  return window.confirm("Voltar ao início deixa você fora do leilão. Se não voltar em 20 segundos, ele é cancelado para todos. Voltar mesmo?");
+}
 const leaveBtn = () => `<button class="secondary" id="cup-leave" type="button">Sair do ${KIND[kind].baixo}</button>`;
 
 /* Contagem regressiva do leilão: a cada estado o servidor diz quantos ms faltam; o relógio local só desenha. */
@@ -111,9 +124,10 @@ function render() {
     if (key === lastKey && $("auction-root")) {                            // só mudou o quadro: não mexe no que está sendo digitado
       $("auction-board").innerHTML = boardHTML(view);
       const n = $("room-notice"); if (n) n.textContent = notice;
+      if ($("bid-box")) validateBid();                                    // um erro ou uma queda não deixa o botão de lance travado
       return;
     }
-    lastKey = key;
+    lastKey = key; bidPending = false;                                     // a tela é refeita: o estado do servidor é a verdade
   } else lastKey = null;
   const head = `<div class="stage-label">${KIND[kind].nome} · sala <span class="mono">${esc(view?.code ?? myCode)}</span></div>
     <p id="room-notice" style="color:var(--danger); min-height:18px; margin:0 0 6px;">${esc(notice)}</p>`;
@@ -279,7 +293,7 @@ function bind() {
   $("cup-undo")?.addEventListener("click", () => send({ t: "undo" }));
   $("cup-refresh")?.addEventListener("click", () => send({ t: "refresh" }));
   $("cup-force")?.addEventListener("click", () => send({ t: "force" }));
-  $("cup-advance")?.addEventListener("click", (e) => { e.currentTarget.disabled = true; send({ t: "advance" }); });
+  $("cup-advance")?.addEventListener("click", (e) => { const b = e.currentTarget; b.disabled = true; if (!send({ t: "advance" })) b.disabled = false; });
   $("cup-share")?.addEventListener("click", (e) => { const s = shareOf(view); shareResult(e.currentTarget, s.data, s.text); });
   $("cup-offers")?.addEventListener("click", (e) => {
     const chip = e.target.closest(".player-chip");
@@ -287,7 +301,7 @@ function bind() {
   });
   const estilos = $("cup-style");
   if (estilos) wireStyleChooser(estilos, (s) => { pendingStyle = s; });
-  $("cup-confirm")?.addEventListener("click", (e) => { e.currentTarget.disabled = true; send({ t: "style", style: pendingStyle }); });
+  $("cup-confirm")?.addEventListener("click", (e) => { const b = e.currentTarget; b.disabled = true; if (!send({ t: "style", style: pendingStyle })) b.disabled = false; });
   $("cup-copy")?.addEventListener("click", async (e) => {
     const b = e.currentTarget;
     try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "✅ Link copiado!"; } catch { b.textContent = b.dataset.link; }
@@ -300,7 +314,7 @@ function validateBid() {
   const box = $("bid-box"); if (!box) return;
   const r = checkBid($("bid-input").value, Number(box.dataset.max));
   const btn = $("bid-send");
-  btn.disabled = !r.ok; btn.textContent = r.ok ? `Dar lance de ${r.amount}` : "Dar lance";
+  btn.disabled = !r.ok || bidPending; btn.textContent = r.ok ? `Dar lance de ${r.amount}` : "Dar lance";
   $("bid-msg").textContent = r.msg;
 }
 
@@ -312,9 +326,9 @@ function bindAuction() {
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") $("bid-send").click(); });
   box.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => set(String(Math.min(max, (parseInt(input.value, 10) || 0) + Number(b.dataset.add))))));
   box.querySelector("[data-bid-max]").addEventListener("click", () => set(String(max)));
-  $("bid-send").addEventListener("click", (e) => {
-    const r = checkBid(input.value, max); if (!r.ok) return;
-    e.currentTarget.disabled = true; send({ t: "bid", amount: r.amount });
+  $("bid-send").addEventListener("click", () => {
+    const r = checkBid(input.value, max); if (!r.ok || bidPending) return;
+    if (send({ t: "bid", amount: r.amount })) { bidPending = true; validateBid(); }   // sem conexão: avisa e o botão continua ativo
   });
   $("bid-pass").addEventListener("click", () => send({ t: "pass" }));
 }

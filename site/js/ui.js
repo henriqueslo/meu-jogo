@@ -14,7 +14,7 @@ import { iniciarTema } from "./theme.js";
 import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML } from "./daily.js";
 import { esc, flagEmoji, slotHTML, draftSlotsHTML, papelNovo, offersHTML, lineupById } from "./render.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "./moderation.js";
-import { openCup, openAuction, createCup, createAuction, closeCup } from "./cup.js";
+import { openCup, openAuction, createCup, createAuction, closeCup, podeIrParaHome } from "./cup.js";
 import { adoptActive, inRoomFlag, roomExists, resolveRoomKind, validCode, normalizeCode } from "./net.js";
 import { loadActive, clearActive, kindLabel } from "./session.js";
 
@@ -608,6 +608,7 @@ const SOLO_SCREENS = ["screen-draft", "screen-team", "screen-sim"];
 function goHome() {
   const ativa = document.querySelector(".screen.active")?.id;
   if (SOLO_SCREENS.includes(ativa) && !window.confirm("Voltar ao início? Você perde este jogo.")) return;
+  if (!podeIrParaHome()) return;                                   // no meio do leilão pergunta antes (20 s fora cancelam para todos)
   closeCup();
   state.tournament = null; state.draft = null; state.style = DEFAULT_STYLE; state.journey = [];
   if (location.search) history.replaceState(null, "", location.pathname);
