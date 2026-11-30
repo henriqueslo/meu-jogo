@@ -3,15 +3,23 @@
 const API = "/api/v1/daily";
 let memoryId = null;
 
-export async function fetchDaily() {
+/* `fresh`: ignora o cache do navegador (a API deixa a seed 60 s em cache; depois da meia-noite queremos a de hoje já). */
+export async function fetchDaily({ fresh = false } = {}) {
   try {
-    const r = await fetch(API, { headers: { accept: "application/json" } });
+    const r = await fetch(API, { headers: { accept: "application/json" }, ...(fresh ? { cache: "no-store" } : {}) });
     if (!r.ok) return null;
     const j = await r.json();
     if (!Number.isInteger(j.seed) || !/^\d{4}-\d{2}-\d{2}$/.test(j.day)) return null;
     return j;
   } catch { return null; }
 }
+
+/* O dia do desafio, no fuso de São Paulo (vira à meia-noite do Brasil, como no servidor). */
+export function saoPauloDay(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+/* A página ficou aberta de um dia para o outro: o desafio que ela guardou já não é o de hoje. */
+export const diaMudou = (daily, now = new Date()) => !!daily && daily.day !== saoPauloDay(now);
 
 /* Identidade anônima: UUID aleatório do navegador. Não é conta e não carrega dado pessoal. */
 export function playerId() {
@@ -34,7 +42,8 @@ export async function submitEntry({ teamName, style, draft }) {
       body: JSON.stringify({ player_id: playerId(), team_name: teamName, style, draft }),
     });
     const j = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, rank: j.rank, entry: j.entry } : { ok: false, status: r.status, detail: j.detail ?? "Erro ao enviar." };
+    return r.ok ? { ok: true, rank: j.rank, entry: j.entry }
+      : { ok: false, status: r.status, detail: j.detail ?? "Erro ao enviar.", slug: String(j.type ?? "").split("/").pop() };   // slug: o motivo (ex.: invalid-draft)
   } catch { return { ok: false, status: 0, detail: "Sem conexão com o servidor." }; }
 }
 

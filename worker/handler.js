@@ -8,7 +8,7 @@
  * O cliente NUNCA envia resultado: envia o log do draft; o servidor re-simula.
  * Erros: application/problem+json (RFC 7807). */
 import {
-  hashSeed, verifyDraft, resolveSquad, createTournament, playToEnd, summarize,
+  verifyDraft, resolveSquad, createTournament, playToEnd, summarize,
   sanitizeTeamName, STYLES, MAX_REFRESHES,
 } from "../site/js/engine.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "../site/js/moderation.js";
@@ -42,8 +42,6 @@ export function secondsToNextDay(now) {
   return Math.ceil((next - now.getTime()) / 1000);
 }
 
-/* Seed do dia derivada de um segredo do servidor: ninguém consegue calcular
- * (e pré-jogar) os dias futuros só conhecendo o código público. */
 /* Falha FECHADA: sem segredo configurado o desafio fica indisponível (500), em vez de
  * cair num valor padrão público que permitiria prever as seeds de qualquer dia. */
 export function secretOf(env) {
@@ -51,8 +49,18 @@ export function secretOf(env) {
   return env.DAILY_SECRET;
 }
 
-export function seedForDay(day, env) {
-  return hashSeed(`${secretOf(env)}|${day}`);
+/* Seed do dia: HMAC-SHA256 do dia com o segredo do servidor (32 bits do resultado). Quem vê a seed de hoje (ela é pública)
+ * não consegue calcular a dos outros dias nem o segredo: um HMAC não se inverte. (O hash de 32 bits que o jogo usa
+ * para embaralhar, hashSeed, é invertível passo a passo e NÃO serve para isso.) */
+const enc = new TextEncoder();
+let chaveEm = { secret: null, key: null };
+async function hmacKey(secret) {
+  if (chaveEm.secret !== secret) chaveEm = { secret, key: await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]) };
+  return chaveEm.key;
+}
+export async function seedForDay(day, env) {
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secretOf(env)), enc.encode(`seed|${day}`)));
+  return ((mac[0] << 24) | (mac[1] << 16) | (mac[2] << 8) | mac[3]) >>> 0;
 }
 
 export async function sha256Hex(text) {
@@ -66,7 +74,10 @@ const tierOf = (s) => (s.perfeito ? 4 : s.isChampion ? 3 : s.wasInPlayoffs ? 2 :
 async function readJson(request) {
   const len = Number(request.headers.get("content-length") ?? 0);
   if (len > MAX_BODY) throw new ApiError(413, "payload-too-large", "Payload too large", "Corpo da requisição acima do limite.");
-  if (!(request.headers.get("content-type") ?? "").includes("application/json")) {
+  /* O tipo de mídia tem de SER application/json (parâmetros como charset são aceitos). Um "contém" deixava passar
+   * "text/plain; x=application/json": um site de terceiros consegue mandar isso sem pedir permissão (sem preflight). */
+  const tipo = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (tipo !== "application/json") {
     throw new ApiError(415, "unsupported-media-type", "Unsupported media type", "Use Content-Type: application/json.");
   }
   const text = await request.text();
@@ -74,9 +85,19 @@ async function readJson(request) {
   try { return JSON.parse(text); } catch { throw new ApiError(400, "invalid-json", "Invalid JSON", "O corpo não é JSON válido."); }
 }
 
+/* O navegador sempre manda Origin num POST entre sites. Se veio e não é o próprio site, não é o nosso jogo falando
+ * (clientes sem Origin, como curl, continuam valendo: o limite por rede e a re-simulação são a defesa deles). */
+function sameOrigin(request, url) {
+  const o = request.headers.get("origin");
+  if (o === null) return true;
+  try { return new URL(o).host === url.host; } catch { return false; }   // "null" (iframe isolado, arquivo local) não vale
+}
+
 async function submitEntry(request, env, store, now) {
+  if (!sameOrigin(request, new URL(request.url))) throw new ApiError(403, "forbidden-origin", "Forbidden", "Origem não permitida.");
   const body = await readJson(request);
   const day = dayOf(now);
+  const seed = await seedForDay(day, env);
   const playerId = body?.player_id;
   if (typeof playerId !== "string" || !UUID.test(playerId)) throw new ApiError(422, "validation-error", "Validation error", "player_id deve ser um UUID.", { errors: [{ field: "player_id" }] });
   const teamName = sanitizeTeamName(body?.team_name);
@@ -85,19 +106,20 @@ async function submitEntry(request, env, store, now) {
   if (!STYLES.includes(body?.style)) throw new ApiError(422, "validation-error", "Validation error", "style inválido.", { errors: [{ field: "style" }] });
 
   let squad;
-  try { squad = resolveSquad(verifyDraft(seedForDay(day, env), body?.draft)); }
+  try { squad = resolveSquad(verifyDraft(seed, body?.draft)); }
   catch (e) { throw new ApiError(422, "invalid-draft", "Invalid draft", `Draft não confere com o desafio de hoje: ${e.message}.`, { errors: [{ field: "draft" }] }); }
 
   // Anti-abuso: IP só em forma de hash com sal diário (não guardamos o IP).
   const ip = request.headers.get("cf-connecting-ip") ?? "0.0.0.0";
   const ipHash = await sha256Hex(`${secretOf(env)}|${day}|${ip}`);
-  if ((await store.countByIp(day, ipHash)) >= MAX_ENTRIES_PER_IP_PER_DAY) {
-    throw new ApiError(429, "rate-limited", "Too many requests", "Limite diário de participações por rede atingido.", { retry_after: 3600 });
-  }
-  if (await store.hasEntry(day, playerId)) throw new ApiError(409, "already-submitted", "Already submitted", "Você já participou do desafio de hoje.");
+  const limite = () => new ApiError(429, "rate-limited", "Too many requests", "Limite diário de participações por rede atingido.", { retry_after: 3600 });
+  const jaParticipou = () => new ApiError(409, "already-submitted", "Already submitted", "Você já participou do desafio de hoje.");
+  // Estas duas leituras só evitam a simulação (cara) de quem já não pode entrar; quem decide de verdade é a gravação abaixo.
+  if ((await store.countByIp(day, ipHash)) >= MAX_ENTRIES_PER_IP_PER_DAY) throw limite();
+  if (await store.hasEntry(day, playerId)) throw jaParticipou();
 
   // Re-simulação autoritativa
-  const t = createTournament({ teamName, squad, style: body.style, seed: seedForDay(day, env) });
+  const t = createTournament({ teamName, squad, style: body.style, seed });
   playToEnd(t);
   const s = summarize(t);
   const entry = {
@@ -106,7 +128,10 @@ async function submitEntry(request, env, store, now) {
     squad_json: JSON.stringify(Object.fromEntries(Object.entries(squad).map(([r, p]) => [r, p.nick]))),
     ip_hash: ipHash, created_at: now.toISOString(),
   };
-  await store.insertEntry(entry);
+  // Conferir e gravar numa só operação: requisições simultâneas não furam o limite por rede nem a regra de um envio por jogador.
+  const gravou = await store.insertEntryLimited(entry, MAX_ENTRIES_PER_IP_PER_DAY);
+  if (gravou === "limit") throw limite();
+  if (gravou === "duplicate") throw jaParticipou();
   const rank = await store.rankOf(day, entry);
   const { ip_hash, squad_json, player_id, ...pub } = entry;
   return json({ entry: { ...pub, squad: JSON.parse(squad_json) }, rank }, 201);
@@ -126,7 +151,7 @@ export async function handle(request, env, store, now = new Date()) {
       const day = dayOf(now);
       // Cache curto no navegador (menos invocações do Worker), mas nunca atravessa a virada do dia: a seed não fica velha.
       const maxAge = Math.max(1, Math.min(60, secondsToNextDay(now)));
-      return json({ day, seed: seedForDay(day, env), max_refreshes: MAX_REFRESHES }, 200, { "cache-control": `public, max-age=${maxAge}` });
+      return json({ day, seed: await seedForDay(day, env), max_refreshes: MAX_REFRESHES }, 200, { "cache-control": `public, max-age=${maxAge}` });
     }
     if (path === "/api/v1/daily/entries") {
       if (request.method !== "POST") throw new ApiError(405, "method-not-allowed", "Method not allowed", "Use POST.");
@@ -170,6 +195,12 @@ export function memoryStore() {
     async countByIp(day, h) { return rows.filter((r) => r.day === day && r.ip_hash === h).length; },
     async hasEntry(day, id) { return rows.some((r) => r.day === day && r.player_id === id); },
     async insertEntry(e) { rows.push(e); },
+    /* Mesma regra do SQL do D1: limite por rede primeiro, depois duplicata (dia + jogador). Sem await no meio: atômico. */
+    async insertEntryLimited(e, max) {
+      if (rows.filter((r) => r.day === e.day && r.ip_hash === e.ip_hash).length >= max) return "limit";
+      if (rows.some((r) => r.day === e.day && r.player_id === e.player_id)) return "duplicate";
+      rows.push(e); return "ok";
+    },
     async rankOf(day, e) { return rows.filter((r) => r.day === day).sort(ORDER).findIndex((r) => r === e) + 1; },
     async leaderboard(day, limit) { return rows.filter((r) => r.day === day).sort(ORDER).slice(0, limit); },
   };

@@ -4,7 +4,7 @@ Base: mesma origem do site (`/api/v1`). JSON em UTF‑8. Erros em `application/p
 
 ## Modelo
 `daily_entries(day, player_id, team_name, style, forca, wins, losses, tier, champion, perfeito, squad_json, ip_hash, created_at)` — chave `(day, player_id)`. Ver `worker/schema.sql`.
-Dia = fuso `America/Sao_Paulo`. Seed do dia = `hash(DAILY_SECRET | dia)` (segredo só no servidor).
+Dia = fuso `America/Sao_Paulo`. Seed do dia = 32 bits de `HMAC-SHA256(DAILY_SECRET, "seed|" + dia)` (segredo só no servidor): conhecer a seed de um dia não permite calcular a de outro. (O hash de 32 bits do motor, `hashSeed`, é invertível e não é usado para isso.)
 
 ## Endpoints
 | Método | Caminho | Descrição |
@@ -22,11 +22,12 @@ Ranking: `tier` (4 perfeito · 3 campeão · 2 playoffs · 1 suíço) ↓, vitó
 |---|---|---|
 | 400 | `invalid-json` | corpo não é JSON |
 | 404 / 405 | `not-found` / `method-not-allowed` | rota/método |
-| 409 | `already-submitted` | mesmo `player_id` já jogou hoje |
+| 409 | `already-submitted` | mesmo `player_id` já jogou hoje (inclusive dois envios simultâneos: a chave primária decide e o perdedor recebe 409, nunca 500) |
 | 413 | `payload-too-large` | corpo > 4 KB |
-| 415 | `unsupported-media-type` | sem `application/json` |
+| 403 | `forbidden-origin` | o POST trouxe um `Origin` que não é o do próprio site (sem `Origin`, como curl, passa) |
+| 415 | `unsupported-media-type` | o tipo de mídia não é exatamente `application/json` (aceita `; charset=utf-8`; `text/plain; x=application/json` não vale) |
 | 422 | `validation-error` / `invalid-draft` | campo inválido / draft não confere com o desafio |
-| 429 | `rate-limited` | > 5 participações/dia por rede (`Retry-After`) |
+| 429 | `rate-limited` | > 5 participações/dia por rede (`Retry-After`). Conferido e gravado numa instrução só (`INSERT ... SELECT ... WHERE COUNT < 5`): envios simultâneos não furam o limite |
 | 500 | `internal` | erro interno (sem detalhes) |
 
 ## Segurança e privacidade

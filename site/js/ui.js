@@ -11,7 +11,7 @@ import {
 } from "./parts.js";
 import { shareResult, prepareShare } from "./share.js";
 import { iniciarTema } from "./theme.js";
-import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML } from "./daily.js";
+import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML, diaMudou } from "./daily.js";
 import { esc, flagEmoji, slotHTML, draftSlotsHTML, papelNovo, offersHTML, lineupById } from "./render.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "./moderation.js";
 import { openCup, openAuction, createCup, createAuction, closeCup, podeIrParaHome } from "./cup.js";
@@ -142,7 +142,7 @@ function beginGame(mode = "free") {
 }
 
 $("btn-begin").addEventListener("click", () => beginGame("free"));
-$("btn-daily").addEventListener("click", () => beginGame("daily"));
+$("btn-daily").addEventListener("click", async () => { await renovarDesafio(); beginGame("daily"); });
 nameInput.addEventListener("input", () => { $("name-error").textContent = ""; });
 nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") beginGame("free"); });
 
@@ -443,6 +443,19 @@ async function initDaily() {
   refreshTop5();
 }
 
+/* A página pode ter ficado aberta de um dia para o outro: o desafio guardado já não é o de hoje. Busca o de hoje (sem cache)
+ * e atualiza o que depende dele. `force`: busca mesmo sem a virada do dia (o servidor disse que o draft não confere).
+ * Devolve true se o desafio mudou (dia ou seed). */
+async function renovarDesafio({ force = false } = {}) {
+  if (!state.daily || (!force && !diaMudou(state.daily))) return false;
+  const d = await fetchDaily({ fresh: true });
+  if (!d) return false;
+  const mudou = d.day !== state.daily.day || d.seed !== state.daily.seed;
+  state.daily = d;
+  if (mudou) { top5At = 0; refreshStartControls(); refreshTop5(); }
+  return mudou;
+}
+
 /* O Top 5 só aparece se houver gente (e ocupa pouco espaço). Recarrega a cada volta à home. */
 /* A API deixa o ranking 30 s em cache: pedir de novo a cada volta à home só gasta cota. Só pede antes disso logo depois
  * de a pessoa enviar o desafio (aí quer se ver já). */
@@ -475,6 +488,9 @@ function dailySection() {
     if (r.ok) {
       markPlayed(state.daily.day); top5Dirty = true;
       msg.textContent = `✅ Enviado! Você está em #${r.rank} hoje.`;
+      btn.remove();
+    } else if (r.slug === "invalid-draft" && await renovarDesafio({ force: true })) {
+      msg.textContent = "O desafio foi renovado (o dia virou) e este draft não vale mais. Volte ao início e jogue o desafio de hoje.";
       btn.remove();
     } else {
       msg.textContent = r.status === 409 ? "Você já participou do desafio de hoje." : `Não foi possível enviar: ${r.detail}`;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchBoard, topFiveHTML } from "../site/js/daily.js";
+import { fetchBoard, topFiveHTML, fetchDaily, submitEntry, saoPauloDay, diaMudou } from "../site/js/daily.js";
 
 /* fetch de mentira: guarda o que o cliente pediu. */
 function stubFetch(data = []) {
@@ -37,4 +37,37 @@ test("topFiveHTML: no máximo 5 linhas, uma por jogador, com o nome escapado", (
   assert.equal((html.match(/<li>/g) || []).length, 5);
   assert.ok(html.includes("&lt;b>x") && !html.includes("<b>x"));
   assert.match(html, /#1/); assert.ok(!html.includes("#6"));
+});
+
+/* ---- pacote "Desafio seguro" (R11): a aba aberta antes da meia-noite descobre que o dia virou ---- */
+test("saoPauloDay: o dia do desafio vira à meia-noite de São Paulo (03:00 UTC), igual ao servidor", () => {
+  assert.equal(saoPauloDay(new Date("2026-08-10T02:59:59Z")), "2026-08-09");
+  assert.equal(saoPauloDay(new Date("2026-08-10T03:00:00Z")), "2026-08-10");
+  assert.equal(saoPauloDay(new Date("2026-12-31T23:59:59-03:00")), "2026-12-31");
+  assert.equal(saoPauloDay(new Date("2027-01-01T00:00:00-03:00")), "2027-01-01");
+});
+
+test("diaMudou: só é verdade quando o dia do desafio guardado não é o de hoje (e sem desafio não há o que renovar)", () => {
+  const agora = new Date("2026-08-10T15:00:00Z");
+  assert.equal(diaMudou({ day: "2026-08-10" }, agora), false);
+  assert.equal(diaMudou({ day: "2026-08-09" }, agora), true);
+  assert.equal(diaMudou(null, agora), false);
+  assert.equal(diaMudou(undefined, agora), false);
+});
+
+test("fetchDaily({ fresh: true }) ignora o cache do navegador (a API deixa a seed 60 s em cache)", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), init }); return { ok: true, json: async () => ({ day: "2026-08-10", seed: 5 }) }; };
+  assert.deepEqual(await fetchDaily({ fresh: true }), { day: "2026-08-10", seed: 5 });
+  assert.equal(calls[0].init.cache, "no-store");
+  await fetchDaily();
+  assert.equal(calls[1].init.cache, undefined);
+});
+
+test("submitEntry devolve o motivo do erro (slug do problem+json) para a tela decidir o que fazer", async () => {
+  globalThis.fetch = async () => ({ ok: false, status: 422, json: async () => ({ type: "https://minhalineup.com/errors/invalid-draft", detail: "Draft não confere com o desafio de hoje: x." }) });
+  const r = await submitEntry({ teamName: "T", style: "rush", draft: [] });
+  assert.equal(r.ok, false); assert.equal(r.status, 422); assert.equal(r.slug, "invalid-draft");
+  globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => { throw new Error("html"); } });
+  assert.equal((await submitEntry({ teamName: "T", style: "rush", draft: [] })).slug, "");
 });

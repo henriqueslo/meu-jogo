@@ -61,7 +61,7 @@ test("servidor: campeonato recusa nome bloqueado com 'name-blocked'", () => {
 
 test("servidor: desafio do dia devolve 422 para nome bloqueado e não grava nada", async () => {
   const env = { DAILY_SECRET: "test-secret-0123456789" }, NOW = new Date("2026-08-10T15:00:00Z"), store = memoryStore();
-  const { draftRand } = createStreams(seedForDay(dayOf(NOW), env));
+  const { draftRand } = createStreams(await seedForDay(dayOf(NOW), env));
   const taken = { roles: new Set(), nicks: new Set() }, draft = [];
   for (let i = 0; i < 5; i++) {
     const offers = pickRandomLineups(draftRand, taken); let pick = null;
