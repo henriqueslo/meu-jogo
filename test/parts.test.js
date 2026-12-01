@@ -61,20 +61,19 @@ test("heroOutcome: perfeito, campeão, vice, caiu nos playoffs e eliminado no su
   assert.match(heroOutcome({ ...base, wins: 0, losses: 3 }).sub, /outro estilo ou outro time/);
 });
 
-test("cupShare: abertura por desfecho, linha do suíço, lineup e endereço", () => {
+test("cupShare: resumo da sala (posição dos amigos), lineup, endereço e dados do card", () => {
   const lineup = [{ papel: "AWP", nick: "x" }];
-  const base = { team: "Meu Time", wins: 3, losses: 1, perfeito: false, champion: false, playoffs: true, lineup, cleanPlayoffs: false, players: 4 };
-  assert.match(cupShare({ ...base, perfeito: true, champion: true, losses: 0 }).text, /MAJOR PERFEITO no campeonato/);
-  assert.match(cupShare({ ...base, champion: true }).text, /CAMPEÃO do campeonato/);
-  assert.match(cupShare({ ...base }).text, /playoffs do campeonato/);
-  const vice = cupShare({ ...base, vice: true });
-  assert.match(vice.text, /VICE-CAMPEÃO do campeonato/); assert.equal(vice.data.resultadoCurto, "🥈 VICE-CAMPEÃO");
-  const out = cupShare({ ...base, playoffs: false, wins: 1, losses: 3 });
-  assert.match(out.text, /caiu na Primeira Fase do campeonato \(1-3\)/);
-  assert.match(out.text, /🟩🟥🟥🟥 \(1-3\)/);
-  assert.ok(out.text.includes(SITE_URL)); assert.match(out.text, /x/);
-  assert.equal(out.data.resultadoCurto, "ELIMINADO NO SUÍÇO");
-  assert.match(out.data.modo, /Campeonato/);
+  const humans = [{ slot: 0, name: "Meu Time", wins: 3, losses: 1, status: "out:Final" }, { slot: 1, name: "Rival FC", wins: 3, losses: 0, status: "champion" }];
+  const base = { team: "Meu Time", wins: 3, losses: 1, perfeito: false, champion: false, playoffs: true, lineup, cleanPlayoffs: false, players: 2, humans, meSlot: 0, campeaoNome: "Rival FC" };
+  const camp = cupShare({ ...base, vice: true });
+  assert.match(camp.text, /CAMPEONATO ENTRE AMIGOS · 2 jogadores/); assert.match(camp.text, /🥇 Rival FC — campeão/); assert.match(camp.text, /🥈 Meu Time \(eu\) — vice/);
+  assert.equal(camp.data.resultadoCurto, "🥈 VICE-CAMPEÃO");
+  assert.ok(camp.text.includes(SITE_URL)); assert.match(camp.text, /x/);
+  const perf = cupShare({ ...base, perfeito: true, champion: true, humans: [{ ...humans[0], status: "champion", losses: 0 }, humans[1]] });
+  assert.match(perf.text, /SEM perder um único mapa/); assert.equal(perf.data.resultadoCurto, "💎 MAJOR PERFEITO");
+  const out = cupShare({ ...base, playoffs: false, wins: 1, losses: 3, humans: [{ ...humans[0], status: "eliminated", wins: 1, losses: 3 }, humans[1]] });
+  assert.equal(out.data.resultadoCurto, "ELIMINADO NO SUÍÇO"); assert.match(out.data.modo, /Campeonato/);
+  assert.match(cupShare({ ...base, nome: "leilão", kind: "auctions", gasto: 80 }).text, /LEILÃO/);
 });
 
 test("styleChooserHTML: força, três estilos com o do jogador marcado, uma só sugestão", () => {

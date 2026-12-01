@@ -18,6 +18,7 @@ import { moderateName, NAME_BLOCKED_MESSAGE } from "./moderation.js";
 import { openCup, openAuction, createCup, createAuction, closeCup, podeIrParaHome } from "./cup.js";
 import { adoptActive, inRoomFlag, roomExists, resolveRoomKind, validCode, normalizeCode } from "./net.js";
 import { loadActive, clearActive, kindLabel } from "./session.js";
+import { soloShare, dailyShare } from "./share-text.js";
 import { matchCardHTML, spoilHTML, playLive, revelaCapas, reduzido } from "./suspense.js";
 
 const DEFAULT_STYLE = "tatico";           // já vem selecionado: o jogador só decide se quiser mudar
@@ -352,14 +353,12 @@ function playPhase(kicker, title, sub, gold) {
 }
 
 /* ------------------------------ Resultado ------------------------------ */
+/* Um texto por modo (site/js/share-text.js): o desafio diário leva o dia e a posição no ranking (depois de enviar). */
 function buildShareText(s) {
-  const swiss = "🟩".repeat(s.wins) + "🟥".repeat(s.losses);
-  let abertura, desafio;
-  if (s.perfeito) { abertura = `💎🏆 FIZ O MAJOR PERFEITO com o ${s.teamName}!`; desafio = "Campeão sem perder UM único mapa. Duvido você repetir essa. 😏"; }
-  else if (s.isChampion) { abertura = `🏆 Fui CAMPEÃO DO MAJOR com o ${s.teamName}!`; desafio = "Olha onde eu cheguei — será que você consegue fazer melhor? 👀"; }
-  else if (s.wasInPlayoffs) { abertura = `🎯 Cheguei aos playoffs do Major com o ${s.teamName}.`; desafio = "Parei antes do título. Aposto que você não passa daí também. 😅"; }
-  else { abertura = `❌ Meu ${s.teamName} caiu na Primeira Fase (${s.wins}-${s.losses}).`; desafio = "Monta um time melhor que o meu, então. Duvido. 🤨"; }
-  return `${abertura}\n${desafio}\n\nPrimeira Fase: ${swiss} (${s.wins}-${s.losses})\nLineUp: ${ROLES.map((r) => state.squad[r].nick).join(", ")}\n\n🎮 Monte o seu: ${SITE_URL}`;
+  const dados = { team: s.teamName, wins: s.wins, losses: s.losses, perfeito: s.perfeito, champion: s.isChampion, playoffs: s.wasInPlayoffs, url: SITE_URL, lineup: ROLES.map((r) => ({ papel: r, nick: state.squad[r].nick })) };
+  return state.mode === "daily" && state.daily
+    ? dailyShare({ ...dados, day: state.daily.day, rank: state.dailyRank?.rank ?? null, capped: !!state.dailyRank?.capped })
+    : soloShare(dados);
 }
 
 /* ------------------------- Resultado: a história do torneio ------------------------- */
@@ -504,6 +503,8 @@ function dailySection() {
     const msg = $("daily-msg");
     if (r.ok) {
       markPlayed(state.daily.day); top5Dirty = true;
+      state.dailyRank = { rank: r.rank, capped: !!r.capped };                    // a posição entra no texto de compartilhar
+      state.shareText = buildShareText(summarize(state.tournament)); $("share-box").textContent = state.shareText;
       msg.innerHTML = ico("check") + " " + (r.capped ? `Enviado! Você ficou além do #${r.rank - 1} hoje.` : `Enviado! Você está em #${r.rank} hoje.`);
       btn.remove();
     } else if (r.slug === "invalid-draft" && await renovarDesafio({ force: true })) {

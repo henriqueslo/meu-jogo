@@ -297,10 +297,16 @@ function summaryOf(v) {
 }
 
 function shareOf(v) {
-  const { me, cleanPlayoffs, champion, playoffs, vice } = summaryOf(v);
+  const { r, me, cleanPlayoffs, champion, playoffs, vice } = summaryOf(v);
+  /* Leilão: o que cada um pagou só o cliente sabe (v.you.squad); sem preços, o texto não inventa gasto. */
+  const compras = ROLES.map((ro) => v.you.squad?.[ro]).filter((p) => p && typeof p.price === "number");
+  const leilao = kind === "auctions" && compras.length > 0;
+  const caro = leilao ? compras.reduce((m, p) => (p.price > (m?.price ?? 0) ? p : m), null) : null;
   return cupShare({
     team: me.name, wins: me.wins, losses: me.losses, perfeito: !!me.perfeito, champion, vice, playoffs, cleanPlayoffs,
-    lineup: ROLES.map((ro) => ({ papel: ro, nick: me.squad[ro] })), players: v.result.humans.length, nome: KIND[kind].baixo,
+    lineup: ROLES.map((ro) => ({ papel: ro, nick: me.squad[ro] })), players: r.humans.length, nome: KIND[kind].baixo,
+    kind, humans: r.humans, meSlot: v.you.slot, campeaoNome: r.champion.name,
+    gasto: leilao ? compras.reduce((s, p) => s + p.price, 0) : null, caro: caro && caro.price > 0 ? { nick: caro.nick, price: caro.price } : null,
   });
 }
 

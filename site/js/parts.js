@@ -4,6 +4,7 @@
 import { ROLES } from "./data.js";
 import { teamStrength, styleAdvice, STYLE_INFO } from "./engine.js";
 import { esc } from "./render.js";
+import { roomShare } from "./share-text.js";
 
 export const SITE_URL = "https://minhalineup.com";
 
@@ -141,18 +142,11 @@ export function journeyHTML(journey) {
 
 /* ------------------------------ Compartilhar ------------------------------ */
 const hoje = () => { const d = new Date(); return [d.getDate(), d.getMonth() + 1, d.getFullYear()].map((x, i) => String(x).padStart(i < 2 ? 2 : 4, "0")).join("/"); };
-const nicks = (lineup) => lineup.map((p) => p.nick).join(", ");
-const linhaSuico = (w, l) => `Primeira Fase: ${"🟩".repeat(w)}${"🟥".repeat(l)} (${w}-${l})`;
 
-/* Campeonato: `me` = {name, wins, losses, status, perfeito}; `lineup` = [{papel, nick}]. */
-export function cupShare({ team, wins, losses, perfeito, champion, vice = false, playoffs, lineup, cleanPlayoffs, players, nome = "campeonato" }) {
-  let abertura, desafio;
-  if (perfeito) { abertura = `💎🏆 FIZ O MAJOR PERFEITO no ${nome} com o ${team}!`; desafio = "Campeão sem perder UM único mapa. Duvido você repetir essa. 😏"; }
-  else if (champion) { abertura = `🏆 Fui CAMPEÃO do ${nome} com o ${team}!`; desafio = "Olha onde eu cheguei — será que você consegue fazer melhor? 👀"; }
-  else if (vice) { abertura = `🥈 Fui VICE-CAMPEÃO do ${nome} com o ${team}!`; desafio = "Perdi a final por pouco. Bora ver se você chega tão longe? 😤"; }
-  else if (playoffs) { abertura = `🎯 Cheguei aos playoffs do ${nome} com o ${team}.`; desafio = "Parei antes do título. Aposto que você não passa daí também. 😅"; }
-  else { abertura = `❌ Meu ${team} caiu na Primeira Fase do ${nome} (${wins}-${losses}).`; desafio = "Monta um time melhor que o meu, então. Duvido. 🤨"; }
-  const text = `${abertura}\n${desafio}\n\n${linhaSuico(wins, losses)}\nLineUp: ${nicks(lineup)}\n\n🎮 Monte o seu: ${SITE_URL}`;
+/* Sala (campeonato ou leilão): o texto é o RESUMO DA SALA, com a posição de cada amigo (site/js/share-text.js).
+ * "humans" = [{slot, name, wins, losses, status}], "meSlot" = o seu; "lineup" = [{papel, nick}]; leilão: "gasto" e "caro" {nick, price}. */
+export function cupShare({ team, wins, losses, perfeito, champion, vice = false, playoffs, lineup, cleanPlayoffs, players, nome = "campeonato", kind = "cups", humans, meSlot, gasto = null, caro = null, campeaoNome = "" }) {
+  const text = roomShare({ kind, team, humans, meSlot, perfeito, champion, lineup, url: SITE_URL, gasto, caro, campeaoNome });
   const data = {
     nome: team, modo: `${nome[0].toUpperCase() + nome.slice(1)} · ${players} jogadores · ${hoje()}`, wins, losses, perfeito, isChampion: champion,
     resultadoCurto: perfeito ? "💎 MAJOR PERFEITO" : champion ? "🏆 CAMPEÃO" : vice ? "🥈 VICE-CAMPEÃO" : playoffs ? "PLAYOFFS" : "ELIMINADO NO SUÍÇO",
