@@ -13,6 +13,7 @@ import {
 } from "./parts.js";
 import { shareResult, prepareShare } from "./share.js";
 import { ico } from "./icons.js";
+import { matchCardHTML, spoilHTML, playLive, revelaCapas, reduzido } from "./suspense.js";
 import { auctionHTML, auctionStyleHTML, auctionKey, boardHTML, checkBid } from "./auction.js";
 
 const $ = (id) => document.getElementById(id);
@@ -34,6 +35,18 @@ let conn = null, view = null, myCode = "", notice = "";
 let pendingStyle = DEFAULT_STYLE;          // o que está marcado na tela (só vai ao servidor ao confirmar)
 let onExit = () => {};
 
+/* Suspense: a partida do jogador é transmitida aos poucos (site/js/suspense.js). `liveSeen` = quantas etapas já foram vistas nesta sessão
+ * (quem entra ou volta com a sala em andamento não revê nada); `liveNow` vale só durante o desenho da tela; `liveRun` é a transmissão ativa. */
+let liveSeen = null, liveRun = null, liveNow = false;
+const mineMatch = (v) => v.events?.at(-1)?.matches?.find((m) => m.a.human === v.you.slot || m.b.human === v.you.slot);
+const liveWanted = (v) => !!v && (v.phase === "running" || v.phase === "done") && !reduzido() && liveSeen !== null && liveSeen < v.events.length && !!mineMatch(v);
+function cancelLiveMP() { const r = liveRun; liveRun = null; if (r) { liveSeen = Math.max(liveSeen ?? 0, r.len); r.ctl.skip(); } }
+const liveMatchMP = (m, slot) => ({
+  a: { nome: (m.a.human !== null ? "★ " : "") + m.a.name, isUser: m.a.human === slot }, b: { nome: (m.b.human !== null ? "★ " : "") + m.b.name, isUser: m.b.human === slot },
+  bo: m.bo, winsA: m.winsA, winsB: m.winsB, winner: m.winner, minha: m.a.human === slot ? "A" : "B",
+  maps: m.maps.map(([map, a, b, ot]) => ({ map, a, b, ot: ot || 0 })),
+});
+
 /* Leilão: o que a pessoa digita e o relógio do cliente (o servidor diz quanto falta; o resto é contagem local). */
 let bidText = "", lastKey = null, lastIdx = null;
 let bidPending = false;                                                     // lance enviado, esperando o servidor responder (o botão fica travado só até aí)
@@ -47,13 +60,14 @@ export const createAuction = () => createRoomOf("auctions");
 function openRoom(k, { code, name, exit }) {
   if (conn) { conn.detach(); conn = null; }                                  // nunca duas conexões ao mesmo tempo (a antiga disputaria o token e derrubaria a nova)
   kind = k;
+  cancelLiveMP(); liveSeen = null;
   myCode = normalizeCode(code); onExit = exit; view = null; notice = ""; pendingStyle = DEFAULT_STYLE;
   bidText = ""; lastKey = null; lastIdx = null; bidPending = false;
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $("screen-cup").classList.add("active");
   render();
   startTicker();
-  conn = connect({ kind: k, code: myCode, name, onState: (s) => { if (s.phase === "cancelled") return cancelado(s); view = s; render(); }, onNotice: (t) => { bidPending = false; notice = t; render(); }, onStatus: (t) => { if (t) bidPending = false; notice = t; render(); } });
+  conn = connect({ kind: k, code: myCode, name, onState: (s) => { if (s.phase === "cancelled") return cancelado(s); if (liveSeen === null) liveSeen = s.events?.length ?? 0; view = s; render(); }, onNotice: (t) => { bidPending = false; notice = t; render(); }, onStatus: (t) => { if (t) bidPending = false; notice = t; render(); } });
 }
 export const openCup = (a) => openRoom("cups", a);
 export const openAuction = (a) => openRoom("auctions", a);
@@ -69,7 +83,7 @@ const leave = () => {
   const emLeilao = kind === "auctions" && view?.phase === "auction";                // sair no meio do leilão cancela para todos
   if (emLeilao && !window.confirm("Sair cancela o leilão para todos os jogadores. Sair mesmo?")) return;
   if (emLeilao) conn?.send({ t: "quit" });
-  stopTicker(); conn && conn.leave(); conn = null; view = null; onExit();
+  cancelLiveMP(); stopTicker(); conn && conn.leave(); conn = null; view = null; onExit();
 };
 /* O servidor cancelou o leilão porque alguém saiu ou ficou offline: some o rastro da sala e todos voltam à home com o aviso. */
 function cancelado(s) {
@@ -77,10 +91,10 @@ function cancelado(s) {
   const aviso = eu
     ? { titulo: "Você desistiu do Leilão", detalhe: s.cancelled.why === "offline" ? "Você ficou offline e a partida foi cancelada para todos." : "A partida foi cancelada para todos." }
     : { titulo: "Jogador desistiu do Leilão", detalhe: `${s.cancelled.name} saiu e a partida foi cancelada.` };
-  stopTicker(); conn && conn.leave(); conn = null; view = null; onExit(aviso);
+  cancelLiveMP(); stopTicker(); conn && conn.leave(); conn = null; view = null; onExit(aviso);
 }
 /* Sai da tela sem encerrar a sessão da sala (o logo leva à home; a sala continua guardada para "voltar"). */
-export function closeCup() { stopTicker(); conn && conn.detach(); conn = null; view = null; }
+export function closeCup() { cancelLiveMP(); stopTicker(); conn && conn.detach(); conn = null; view = null; }
 /* Voltar ao início no meio do leilão aberto deixa a pessoa fora da disputa: sem ela por 20 s, o leilão é cancelado para todos. */
 export function podeIrParaHome() {
   if (!conn || kind !== "auctions" || view?.phase !== "auction") return true;
@@ -115,6 +129,10 @@ const AUCTION_VIEWS = {
 };
 
 function render() {
+  if (liveRun && view && view.events?.length === liveRun.len) return;          // não refaz a tela no meio da transmissão (o fim da partida refaz o que precisar)
+  cancelLiveMP();
+  liveNow = liveWanted(view);
+  if (view && !liveNow && liveSeen !== null) liveSeen = Math.max(liveSeen, view.events?.length ?? 0);
   const c = $("cup-content");
   c.dataset.phase = view ? view.phase : "conectando";
   const leilaoAberto = view?.kind === "auction" && view.phase === "auction";
@@ -133,10 +151,25 @@ function render() {
   const head = `<div class="stage-label">${KIND[kind].nome} · sala <span class="mono">${esc(view?.code ?? myCode)}</span></div>
     <p id="room-notice" style="color:var(--danger); min-height:18px; margin:0 0 6px;">${esc(notice)}</p>`;
   let body = `<p style="color:var(--dim);">Conectando…</p>${leaveBtn()}`;
-  if (view) body = (view.kind === "auction" ? AUCTION_VIEWS : CUP_VIEWS)[view.phase](view);
+  if (view) body = liveNow ? runningHTML(view) : (view.kind === "auction" ? AUCTION_VIEWS : CUP_VIEWS)[view.phase](view);
   c.innerHTML = head + body;
   bind();
+  if (liveNow) startLiveMP(c);
   if (leilaoAberto) { const input = $("bid-input"); if (input) { input.value = bidText; validateBid(); } tickTimer(); }
+}
+
+function startLiveMP(c) {
+  const card = c.querySelector("[data-live]"), v = view, len = v.events.length;
+  if (!card) { liveSeen = len; return; }
+  const m = mineMatch(v);
+  const ctl = playLive(card, liveMatchMP(m, v.you.slot), { onDone: () => {
+    if (!liveRun || liveRun.len !== len) return;
+    liveRun = null; liveSeen = len; revelaCapas(c);
+    c.querySelectorAll("#cup-advance,#cup-result").forEach((b) => { b.disabled = false; });
+    const eu = m.a.human === v.you.slot ? [m.winsA, m.winsB] : [m.winsB, m.winsA], venceu = (m.winner === "A") === (m.a.human === v.you.slot);
+    const an = $("live-announce"); if (an) an.textContent = `${venceu ? "Vitória" : "Derrota"} ${eu[0]} a ${eu[1]}.`;
+  } });
+  liveRun = { len, ctl };
 }
 
 const playersHTML = (v, withProgress) => `<div class="card" style="padding:8px 12px;">${v.players.map((p, i) => `
@@ -221,35 +254,33 @@ function roundHTML(v, ev) {
   const isMine = (m) => m.a.human === v.you.slot || m.b.human === v.you.slot;
   const mine = ev.matches.filter(isMine), others = ev.matches.filter((m) => !isMine(m));
   const nm = (t) => `${t.human !== null ? "★ " : ""}${esc(t.name)}`;
-  const card = (m) => `<div class="card mine"><span class="mine-tag">seu time</span>
-      <div class="row"><div class="${m.winner === "A" ? "" : "loser"}" style="font-weight:700;">${nm(m.a)}</div><div class="vs">Bo${m.bo}</div><div style="font-weight:700; text-align:right;" class="${m.winner === "B" ? "" : "loser"}">${nm(m.b)}</div></div>
-      <div class="row" style="margin-top:4px;"><div class="score ${m.winner === "A" ? "winner" : "loser"}">${m.winsA}</div><div class="vs">×</div><div class="score ${m.winner === "B" ? "winner" : "loser"}">${m.winsB}</div></div>
-      ${m.maps.map(([map, a, b, ot]) => `<div class="maprow"><span>${esc(map)}${ot ? ' <span style="color:var(--t);">· PRORROGAÇÃO</span>' : ""}</span><span>${a} - ${b}</span></div>`).join("")}
-    </div>`;
+  const card = (m) => matchCardHTML(liveMatchMP(m, v.you.slot), { mine: true, live: liveNow });
   const row = (m) => `<li><span class="${m.winner === "A" ? "w" : ""}">${nm(m.a)}</span><b class="mono">${m.winsA}×${m.winsB}</b><span class="${m.winner === "B" ? "w" : ""}">${nm(m.b)}</span></li>`;
   const label = mine.length ? `Ver os outros ${others.length} ${others.length === 1 ? "jogo" : "jogos"}` : `Jogos da etapa (${others.length})`;
-  return mine.map(card).join("") +
-    (others.length ? `<details class="others"${mine.length ? "" : " open"}><summary>${label}</summary><ul>${others.map(row).join("")}</ul></details>` : "");
+  const outros = others.length ? `<details class="others"${mine.length ? "" : " open"}><summary>${label}</summary><ul>${others.map(row).join("")}</ul></details>` : "";
+  return mine.map(card).join("") + (liveNow && outros ? spoilHTML(outros, "Os outros jogos aparecem quando a sua partida terminar") : outros);
 }
 
 /* A etapa em três partes (título, campanha, jogos): a grade do desktop põe a campanha na lateral. */
 function eventParts(v) {
   const ev = v.events.at(-1);
   if (!ev) return { title: "", camp: "", round: `<p style="color:var(--dim);">Tudo pronto. Clique em avançar para jogar a 1ª rodada.</p>` };
+  const camp = () => (liveNow ? spoilHTML(campaignHTML(v), "Sua campanha atualiza quando a partida terminar") : campaignHTML(v));
   const title = `<div class="stage-label">${ev.type === "swiss" ? `Primeira Fase · rodada ${ev.round}` : EVENT_TITLE[ev.type]}</div>`;
   if (ev.type === "seed") {
     return { title, camp: campaignHTML(v), round: ev.seeds.map((t, i) => `<div class="bracket-match"><span>#${i + 1} seed</span><span class="${t.human === v.you.slot ? "you" : ""}">${t.human !== null ? "★ " : ""}${esc(t.name)} (força ${t.forca})</span></div>`).join("") };
   }
-  return { title, camp: campaignHTML(v), round: roundHTML(v, ev) };
+  return { title, camp: camp(), round: roundHTML(v, ev) };
 }
 
 function runningHTML(v) {
   const ctrl = v.you.canControl, p = eventParts(v);
   return `<div class="cup-run"><div class="cr-title">${p.title}</div><div class="cr-camp">${p.camp}</div><div class="cr-round">${p.round}</div>
-    <div class="cr-stand"><div class="stage-label">Classificação</div>${standingsHTML(v)}</div></div>
+    <div class="cr-stand"><div class="stage-label">Classificação</div>${liveNow ? spoilHTML(standingsHTML(v), "A classificação atualiza no fim da partida") : standingsHTML(v)}</div></div>
     ${ctrl ? (v.you.host ? "" : '<p style="color:var(--dim); font-size:12px;">O dono está offline: você pode avançar.</p>')
       : `<p style="color:var(--dim); font-size:13px;">O dono avança as etapas. Aguardando…</p>`}
-    <div class="action-bar">${ctrl ? `<button class="primary" id="cup-advance" type="button">Próxima etapa ${ico("arrow")}</button>` : ""}${leaveBtn()}</div>`;
+    <div class="action-bar">${v.phase === "done" ? `<button class="primary" id="cup-result" type="button" disabled>Ver o resultado ${ico("arrow")}</button>`
+      : ctrl ? `<button class="primary" id="cup-advance" type="button"${liveNow ? " disabled" : ""}>Próxima etapa ${ico("arrow")}</button>` : ""}${leaveBtn()}</div>`;
 }
 
 /* Tudo o que o resultado e o compartilhamento precisam sobre o jogador. */
@@ -295,6 +326,7 @@ function bind() {
   $("cup-refresh")?.addEventListener("click", () => send({ t: "refresh" }));
   $("cup-force")?.addEventListener("click", () => send({ t: "force" }));
   $("cup-advance")?.addEventListener("click", (e) => { const b = e.currentTarget; b.disabled = true; if (!send({ t: "advance" })) b.disabled = false; });
+  $("cup-result")?.addEventListener("click", () => render());
   $("cup-share")?.addEventListener("click", (e) => { const s = shareOf(view); shareResult(e.currentTarget, s.data, s.text); });
   $("cup-offers")?.addEventListener("click", (e) => {
     const chip = e.target.closest(".player-chip");
