@@ -64,7 +64,6 @@ export function matchCardHTML(m, { mine = false, mid, live = false, delay = 0, d
   const cls = (side) => (live ? "" : m.winner === side ? " winner" : " loser");
   return `<div class="card${mine ? " mine" : ""}${live ? " live" : ""}" style="${details ? "cursor:pointer; " : ""}animation-delay:${delay}ms;"${details ? ` data-toggle="${mid}"` : ""}${live ? ' data-live="1"' : ""}>
     ${mine ? '<span class="mine-tag">seu time</span>' : ""}
-    ${live ? '<span class="ao-vivo"><i aria-hidden="true"></i>ao vivo</span>' : ""}
     <div class="row">
       <div class="${lado(m.a)}" style="font-weight:700;">${esc(m.a.nome)}</div>
       <div class="vs">Bo${m.bo}</div>
@@ -73,7 +72,7 @@ export function matchCardHTML(m, { mine = false, mid, live = false, delay = 0, d
     <div class="row" style="margin-top:4px;">
       <div class="score${cls("A")}" data-side="a">${live ? 0 : m.winsA}</div><div class="vs">×</div><div class="score${cls("B")}" data-side="b">${live ? 0 : m.winsB}</div>
     </div>
-    ${live ? '<div class="live-ticker mono" data-ticker aria-hidden="true"></div>' : ""}
+    ${live ? '<div class="live-line" aria-hidden="true"><span class="ao-vivo"><i></i>ao vivo</span><span class="live-ticker mono" data-ticker></span></div>' : ""}
     ${m.maps.map((mp, i) => `<div class="maprow${live ? " pendente" : ""}" data-i="${i}"${live ? ' aria-hidden="true"' : ""}><span>${esc(mp.map)}${otTxt(mp)}</span><span>${mp.a} - ${mp.b}</span></div>`).join("")}
     ${live ? `<div class="live-foot" data-foot><button class="secondary live-skip" type="button" data-skip>Pular <svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-skip"/></svg></button></div>`
       : details ? `<div class="live-foot" data-foot>${HINT}</div>` : ""}

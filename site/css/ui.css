@@ -271,5 +271,6 @@ code{border-radius:6px;}
 /* alturas travadas: a transmissão ao vivo e o cartão final têm exatamente a mesma altura, em qualquer fonte (Linux/Windows/celular) */
 .live-ticker{height:24px; min-height:24px; line-height:24px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-top:6px; box-sizing:border-box;}
 
-.card.live{position:relative;}
-.ao-vivo{position:absolute; top:10px; right:12px; margin:0; line-height:1.2;}
+.live-line{display:flex; justify-content:center; align-items:center; gap:8px; height:24px; margin-top:6px; min-width:0;}
+.live-line .ao-vivo{position:static; margin:0; flex:none; line-height:1.2;}
+.live-line .live-ticker{margin:0; height:auto; min-height:0; line-height:1.2; min-width:0;}
