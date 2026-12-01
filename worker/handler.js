@@ -13,6 +13,9 @@ import {
 } from "../site/js/engine.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "../site/js/moderation.js";
 import { log } from "./log.js";
+import { RANK_CAP } from "./rank.js";
+
+export { RANK_CAP };
 
 const MAX_BODY = 4096;
 const MAX_ENTRIES_PER_IP_PER_DAY = 5;
@@ -132,9 +135,9 @@ async function submitEntry(request, env, store, now) {
   const gravou = await store.insertEntryLimited(entry, MAX_ENTRIES_PER_IP_PER_DAY);
   if (gravou === "limit") throw limite();
   if (gravou === "duplicate") throw jaParticipou();
-  const rank = await store.rankOf(day, entry);
+  const rank = await store.rankOf(day, entry, RANK_CAP);
   const { ip_hash, squad_json, player_id, ...pub } = entry;
-  return json({ entry: { ...pub, squad: JSON.parse(squad_json) }, rank }, 201);
+  return json({ entry: { ...pub, squad: JSON.parse(squad_json) }, rank, ...(rank > RANK_CAP ? { rank_capped: true } : {}) }, 201);
 }
 
 export async function handle(request, env, store, now = new Date()) {
@@ -181,7 +184,8 @@ export function memoryStore() {
   return {
     rows,
     counts: new Map(),
-    async count(day, name) { const k = day + "|" + name; this.counts.set(k, (this.counts.get(k) ?? 0) + 1); },
+    async count(day, name, n = 1) { const k = day + "|" + name; this.counts.set(k, (this.counts.get(k) ?? 0) + n); },
+    async countMany(lista) { for (const [day, name, n] of lista) await this.count(day, name, n); },
     async ping() { return true; },
     async purge({ today, entriesBefore, metricsBefore }) {
       const before = this.rows.length;
@@ -201,7 +205,7 @@ export function memoryStore() {
       if (rows.some((r) => r.day === e.day && r.player_id === e.player_id)) return "duplicate";
       rows.push(e); return "ok";
     },
-    async rankOf(day, e) { return rows.filter((r) => r.day === day).sort(ORDER).findIndex((r) => r === e) + 1; },
+    async rankOf(day, e, cap = RANK_CAP) { return Math.min(cap + 1, rows.filter((r) => r.day === day).sort(ORDER).findIndex((r) => r === e) + 1); },
     async leaderboard(day, limit) { return rows.filter((r) => r.day === day).sort(ORDER).slice(0, limit); },
   };
 }

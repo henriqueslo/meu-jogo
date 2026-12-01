@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { d1Store } from "../worker/d1store.js";
-import { memoryStore, ORDER } from "../worker/handler.js";
+import { memoryStore, ORDER, RANK_CAP } from "../worker/handler.js";
 import { runPurge } from "../worker/retention.js";
 
 const SCHEMA = readFileSync(new URL("../worker/schema.sql", import.meta.url), "utf8");
@@ -157,4 +157,32 @@ test("insertEntryLimited: o memoryStore dos testes se comporta igual ao SQL (lim
   const e1 = entry({ ip_hash: "A" });
   const lote = [e1, { ...e1, ip_hash: "Z" }, ...Array.from({ length: 6 }, () => entry({ ip_hash: "A" })), entry({ ip_hash: "A", day: "2026-11-27" }), entry({ ip_hash: "B" })];
   for (const e of lote) assert.equal(await mem.insertEntryLimited({ ...e }, 5), await sql.insertEntryLimited({ ...e }, 5), e.player_id);
+});
+
+/* ------------------------------ pacote "custo": rankOf barato (índice + teto) ------------------------------ */
+test("rankOf: bate com o memoryStore para qualquer posição até o teto, inclusive com empates", async () => {
+  const db = fakeD1(), sql = d1Store(db), mem = memoryStore();
+  const rows = [];
+  for (const tier of [1, 2, 3]) for (const wins of [0, 1, 3]) for (const forca of [60, 60, 80]) for (let k = 0; k < 2; k++) rows.push(entry({ tier, wins, forca, losses: 3 - wins }));
+  for (const r of rows) { await sql.insertEntry(r); await mem.insertEntry(r); }          // o memoryStore acha a linha pela identidade: o mesmo objeto nos dois
+  for (const r of rows) assert.equal(await sql.rankOf("2026-11-26", r), await mem.rankOf("2026-11-26", r), r.player_id);
+});
+
+test("rankOf: nunca passa do teto (RANK_CAP + 1)", async () => {
+  const db = fakeD1(), sql = d1Store(db), mem = memoryStore();
+  for (let i = 0; i < RANK_CAP + 40; i++) { const e = entry({ tier: 3, wins: 3, forca: 50 + (i % 30) }); await sql.insertEntry(e); await mem.insertEntry(e); }
+  const ultimo = entry({ tier: 1, wins: 0, forca: 99 });
+  await sql.insertEntry(ultimo); await mem.insertEntry(ultimo);
+  assert.equal(await sql.rankOf("2026-11-26", ultimo), RANK_CAP + 1);
+  assert.equal(await mem.rankOf("2026-11-26", ultimo), RANK_CAP + 1);
+  const primeiro = entry({ tier: 4, wins: 3, forca: 40 });
+  await sql.insertEntry(primeiro); assert.equal(await sql.rankOf("2026-11-26", primeiro), 1);
+});
+
+test("rankOf: cada parte da contagem usa o índice idx_daily_rank (sem varrer o dia inteiro)", () => {
+  const db = fakeD1();
+  for (const cond of ["tier > 2", "tier = 2 AND wins > 1", "tier = 2 AND wins = 1 AND forca < 70", "tier = 2 AND wins = 1 AND forca = 70 AND created_at < '2026'"]) {
+    const plano = db.sqlite.prepare("EXPLAIN QUERY PLAN SELECT 1 FROM daily_entries WHERE day = '2026-11-26' AND " + cond).all().map((r) => r.detail).join(" | ");
+    assert.match(plano, /idx_daily_rank/, cond + " -> " + plano);
+  }
 });

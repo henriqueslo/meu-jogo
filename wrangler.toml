@@ -16,7 +16,7 @@ database_name = "minhalineup"
 database_id = "30ce705f-7cd4-4673-8958-dcc4778067d1"
 
 # Limite de uso por rede SEM gravar no D1: o Rate Limiting binding da Cloudflare (contagem aproximada por local, janela de
-# 10 ou 60 s). Os números têm de bater com MAX_ROOMS_PER_MINUTE e MAX_INFO_PER_MINUTE em worker/rooms-api.js (há teste).
+# 10 ou 60 s). Os números têm de bater com MAX_ROOMS_PER_MINUTE, MAX_INFO_PER_MINUTE e MAX_WS_PER_MINUTE em worker/rooms-api.js (há teste).
 [[ratelimits]]
 name = "RATE_CREATE"
 namespace_id = "1001"
@@ -26,6 +26,11 @@ simple = { limit = 3, period = 60 }
 name = "RATE_INFO"
 namespace_id = "1002"
 simple = { limit = 20, period = 60 }
+
+[[ratelimits]]
+name = "RATE_WS"
+namespace_id = "1003"
+simple = { limit = 30, period = 60 }
 
 # Salas multiplayer (WebSocket + Durable Objects, com SQLite): campeonato e leilão
 [[durable_objects.bindings]]

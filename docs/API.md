@@ -10,7 +10,7 @@ Dia = fuso `America/Sao_Paulo`. Seed do dia = 32 bits de `HMAC-SHA256(DAILY_SECR
 | Método | Caminho | Descrição |
 |---|---|---|
 | GET | `/api/v1/daily` | `{ day, seed, max_refreshes }` |
-| POST | `/api/v1/daily/entries` | Envia a participação. Corpo: `{ player_id (uuid), team_name, style, draft:[{refreshes, lineupId, nick} ×5] }`. **201** `{ entry, rank }` |
+| POST | `/api/v1/daily/entries` | Envia a participação. Corpo: `{ player_id (uuid), team_name, style, draft:[{refreshes, lineupId, nick} ×5] }`. **201** `{ entry, rank }` (`rank` vai só até **#100**: acima disso vem `rank: 101` e `rank_capped: true`, o que limita o custo de leitura do D1 por envio) |
 | GET | `/api/v1/daily/leaderboard?day=YYYY-MM-DD&limit=1..50` | `{ day, data:[{rank, team_name, style, forca, wins, losses, tier, champion, perfeito, squad}] }` |
 
 O cliente **não envia resultado**. O servidor reexecuta `verifyDraft` (mesma seed, mesmas atualizações, a escolha tinha de estar na tela) e depois `createTournament`+`playToEnd`.
@@ -46,7 +46,7 @@ Ver `wrangler.toml` (criar D1, aplicar `schema.sql`, definir o segredo `DAILY_SE
 | Método | Caminho | Descrição |
 |---|---|---|
 | POST | `/api/v1/cups` | Cria a sala → **201** `{ code }` (6 chars sem `I L O 0 1`). Limite: **3 salas/minuto por rede** (429 + `Retry-After: 60`), pelo Rate Limiting binding da Cloudflare (sem gravar no D1). |
-| GET | `/api/v1/cups/{code}/ws` | Upgrade WebSocket. Exige `Origin` = host do site (403 `forbidden-origin`), código válido (404) e `Upgrade: websocket` (426). Sala inexistente recusa o handshake. |
+| GET | `/api/v1/cups/{code}/ws` | Upgrade WebSocket. Limite: **30 conexões/minuto por rede** (429 + `Retry-After: 60`; Rate Limiting binding). Exige `Origin` = host do site (403 `forbidden-origin`), código válido (404) e `Upgrade: websocket` (426). Sala inexistente recusa o handshake. |
 
 ## Protocolo WebSocket (JSON, `v:1`)
 Limites: mensagem ≤ 2 KB (fecha com 4009), rajada > ~12 msgs/3 msgs·s⁻¹ (fecha com 4008), 1ª mensagem tem de ser `hello` (senão 4003). Conexão duplicada do mesmo jogador derruba a antiga (4000).

@@ -1,5 +1,7 @@
+import { RANK_CAP } from "./rank.js";
 /* Persistência em Cloudflare D1. Só consultas parametrizadas (bind) — nunca concatenar SQL. */
 const COLS = "day, player_id, team_name, style, forca, wins, losses, tier, champion, perfeito, squad_json, ip_hash, created_at";
+const UPSERT = "INSERT INTO metrics (day, name, n) VALUES (?1, ?2, ?3) ON CONFLICT(day, name) DO UPDATE SET n = n + ?3";
 const ORDER_SQL = "ORDER BY tier DESC, wins DESC, forca ASC, created_at ASC";
 
 export function d1Store(db) {
@@ -29,15 +31,28 @@ export function d1Store(db) {
         throw err;
       }
     },
-    async rankOf(day, e) {
+    /* Posição = quantos estão à frente + 1. Cada pedaço da conta é uma faixa do índice idx_daily_rank (o OR único antigo só
+     * usava o início do índice e lia todo mundo do mesmo tier), e o LIMIT para de ler em `cap`: o custo por envio fica
+     * limitado (≤ cap linhas lidas) em vez de crescer com o número de participantes do dia. Devolve no máximo cap + 1. */
+    async rankOf(day, e, cap = RANK_CAP) {
       const r = await db.prepare(
-        `SELECT COUNT(*) + 1 AS rank FROM daily_entries WHERE day = ?1 AND (tier > ?2 OR (tier = ?2 AND (wins > ?3 OR (wins = ?3 AND (forca < ?4 OR (forca = ?4 AND created_at < ?5))))))`)
-        .bind(day, e.tier, e.wins, e.forca, e.created_at).first();
-      return r?.rank ?? 1;
+        `SELECT COUNT(*) AS n FROM (
+           SELECT 1 FROM daily_entries WHERE day = ?1 AND tier > ?2
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND tier = ?2 AND wins > ?3
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND tier = ?2 AND wins = ?3 AND forca < ?4
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND tier = ?2 AND wins = ?3 AND forca = ?4 AND created_at < ?5
+           LIMIT ?6)`)
+        .bind(day, e.tier, e.wins, e.forca, e.created_at, cap).first();
+      return (r?.n ?? 0) + 1;
     },
-    /* Contador diário de métricas (UPSERT atômico). */
-    async count(day, name) {
-      await db.prepare("INSERT INTO metrics (day, name, n) VALUES (?1, ?2, 1) ON CONFLICT(day, name) DO UPDATE SET n = n + 1").bind(day, name).run();
+    /* Contador diário de métricas (UPSERT atômico) somando `n`. */
+    async count(day, name, n = 1) {
+      await db.prepare(UPSERT).bind(day, name, n).run();
+    },
+    /* Vários contadores numa ida só ao banco (uma linha escrita por contador, não por evento). */
+    async countMany(lista) {
+      if (!lista.length) return;
+      await db.batch(lista.map(([day, name, n]) => db.prepare(UPSERT).bind(day, name, n)));
     },
     /* Retenção (ver retention.js): tudo parametrizado; devolve quantas linhas cada passo afetou. */
     async purge({ today, entriesBefore, metricsBefore, rateLimitsBefore }) {
