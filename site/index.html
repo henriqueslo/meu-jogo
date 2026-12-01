@@ -7,17 +7,18 @@
 <!-- AdSense: troque os zeros pelo SEU ID de publicador (ca-pub-...) -->
 <meta name="google-adsense-account" content="ca-pub-5654800185992965">
 <title>Minha LineUp — monte sua lineup e dispute o Major</title>
-<link rel="preload" href="/fonts/rajdhani-500-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/rajdhani-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/rajdhani-600-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/fonts.css">
 <link rel="stylesheet" href="/css/game.css">
+<link rel="stylesheet" href="/css/ui.css">
 </head>
 <body>
 
 <header>
-  <a href="/" id="logo-home" class="logo-link"><h1><span class="h-t">MINHA</span> <span class="h-ct">LINEUP</span></h1></a>
+  <a href="/" id="logo-home" class="logo-link"><h1><svg class="logo-mark" aria-hidden="true" focusable="false"><use href="/icons.svg#i-logo"/></svg><span class="h-t">MINHA</span> <span class="h-ct">LINEUP</span></h1></a>
   <span class="tag">monte sua lineup · simule o Major · seja campeão invicto</span>
-  <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Mudar para o modo claro">☀️</button>
+  <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Mudar para o modo claro"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-sun"/></svg></button>
 </header>
 
 <main>
@@ -27,14 +28,13 @@
     <div id="home-notice" class="home-notice" role="alert" hidden><b></b> <span></span></div>
     <div class="home-name">
       <label for="team-name-input" class="home-label">Nome do seu time <span style="color:var(--t);">*</span></label>
-      <input type="text" id="team-name-input" maxlength="24" required placeholder="Ex: Falcons BR"
-        style="width:100%; padding:12px 14px; background:var(--panel); border:1px solid var(--line); color:var(--text); font-size:16px;">
+      <input type="text" id="team-name-input" maxlength="24" required placeholder="Ex: Falcons BR">
       <p class="name-hint" id="name-hint">Escolha um nome: é ele que aparece no placar, no card de compartilhar e no ranking.</p>
       <p id="name-error" role="alert" style="color:var(--danger); font-size:12.5px; min-height:18px; margin:5px 0 0;"></p>
     </div>
     <div id="resume-box" class="card" hidden style="margin-top:10px;">
       <div id="resume-text" style="font-size:14px;"></div>
-      <button class="primary" id="btn-resume" type="button" style="margin-top:8px;">↩ Voltar à sala</button>
+      <button class="primary" id="btn-resume" type="button" style="margin-top:8px;"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-undo"/></svg> Voltar à sala</button>
       <button class="secondary" id="btn-resume-drop" type="button" style="margin-top:8px;">Descartar</button>
     </div>
 
@@ -43,35 +43,35 @@
         <h2 id="sp-title" class="stage-label">Single player</h2>
         <div class="mode-row">
           <div class="mode-card mode-quick" role="group" aria-labelledby="mode-quick-title">
-            <h3 id="mode-quick-title">⚡ Modo rápido</h3>
+            <h3 id="mode-quick-title"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-bolt"/></svg> Modo rápido</h3>
             <p>Monte sua lineup e dispute o Major agora.</p>
             <button class="primary" id="btn-begin" type="button">Jogar agora</button>
           </div>
-          <div class="mode-card mode-daily" id="daily-card" role="group" aria-labelledby="mode-daily-title" hidden>
-            <h3 id="mode-daily-title">📅 Desafio diário</h3>
+          <div class="mode-card mode-daily" id="daily-card" role="group" aria-labelledby="mode-daily-title">
+            <h3 id="mode-daily-title"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-calendar"/></svg> Desafio diário</h3>
             <p>Todos jogam o mesmo baralho. Uma tentativa por dia.</p>
-            <button class="secondary" id="btn-daily" type="button">Jogar o desafio</button>
+            <button class="secondary" id="btn-daily" type="button" disabled>Jogar o desafio</button>
           </div>
         </div>
       </section>
 
-      <section id="daily-board-start" class="home-ranking" aria-labelledby="rk-title" hidden>
+      <section id="daily-board-start" class="home-ranking" aria-labelledby="rk-title">
         <h2 id="rk-title" class="stage-label">Ranking do desafio diário · Top 5</h2>
-        <ol class="top5" id="top5-list"></ol>
+        <ol class="top5" id="top5-list" aria-busy="true"><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li></ol>
         <a class="btn-link" href="/ranking">Ver mais →</a>
       </section>
     </div>
 
-    <section id="multi-block" class="mode-block" aria-labelledby="mp-title" hidden>
+    <section id="multi-block" class="mode-block" aria-labelledby="mp-title">
       <h2 id="mp-title" class="stage-label">Multiplayer</h2>
       <div class="mode-row">
         <div class="mode-card mode-cup" role="group" aria-labelledby="mode-cup-title">
-          <h3 id="mode-cup-title">🏆 Campeonato</h3>
+          <h3 id="mode-cup-title"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-trophy"/></svg> Campeonato</h3>
           <p>De 2 a 8 jogadores, completado com times históricos até 16. Suíço e playoffs.</p>
           <button class="secondary" id="btn-cup-create" type="button">Criar campeonato</button>
         </div>
         <div class="mode-card mode-auction" role="group" aria-labelledby="mode-auction-title">
-          <h3 id="mode-auction-title">🔨 Leilão</h3>
+          <h3 id="mode-auction-title"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-gavel"/></svg> Leilão</h3>
           <p>De 2 a 5 jogadores disputam cada craque num lance fechado, com 100 moedas cada.</p>
           <button class="secondary" id="btn-auction-create" type="button">Criar leilão</button>
         </div>
@@ -80,8 +80,7 @@
         <h3 id="mode-join-title">Entrar com um código</h3>
         <p>Recebeu um código de um amigo? Digite aqui.</p>
         <div class="join-row">
-          <input type="text" id="room-code-input" maxlength="6" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala"
-            style="padding:11px 14px; background:var(--panel); border:1px solid var(--line); color:var(--text); font-size:16px; text-transform:uppercase; letter-spacing:4px;">
+          <input type="text" id="room-code-input" maxlength="6" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código da sala">
           <button class="secondary" id="btn-join" type="button">Entrar</button>
         </div>
         <p id="join-error" role="alert" style="color:var(--danger); font-size:13px; min-height:18px; margin:6px 0 0;"></p>
@@ -92,7 +91,7 @@
     <ol class="steps" aria-label="Como jogar">
       <li><b>Monte 5 jogadores.</b> Uma vaga por vez (AWP, IGL, Entry, Support, Rifler): você vê 3 lineups históricas e leva 1 jogador.</li>
       <li><b>Escolha o estilo.</b> Rush arrisca, Tático é constante, Aim puro vence duelos. Sugerimos um conforme a força do seu time.</li>
-      <li><b>Dispute o Major.</b> Suíço de 16 times, depois playoffs. Quem fecha invicto conquista o Major Perfeito. 💎</li>
+      <li><b>Dispute o Major.</b> Suíço de 16 times, depois playoffs. Quem fecha invicto conquista o Major Perfeito.</li>
     </ol>
     <details class="rules-more">
       <summary>Ver as regras completas</summary>
@@ -103,7 +102,7 @@
         <li><b>Dispute a Primeira Fase.</b> 16 times no <span class="r-hl">formato suíço</span>: não há grupos fixos — a cada rodada você enfrenta um time com a mesma campanha que a sua (quem está 2-0 pega quem está 2-0). <b>3 vitórias classificam</b> para os playoffs; <b>3 derrotas eliminam</b>. Os jogos decisivos são Bo3.</li>
         <li><b>Sobreviva ao mata-mata.</b> Os 8 classificados vão aos playoffs eliminatórios: Bo3 nas quartas e na semi, <b>Bo5 na grande final</b>. Perdeu, acabou.</li>
         <li><b>Como cada mapa é decidido.</b> Vence quem chegar a <span class="r-hl">13 rounds</span> primeiro. Se der <span class="r-hl">12 a 12</span>, vai para a prorrogação: 6 rounds em que leva quem fizer <b>4 primeiro</b> — ou seja, o mapa termina em <b>16</b>. Se a prorrogação empatar em 15 a 15, joga-se outra, que termina em <b>19</b>; depois 22, e assim por diante até sair um vencedor.</li>
-        <li><b>Busque o Major Perfeito.</b> A marca máxima é fechar <span class="r-hl">3-0 na Primeira Fase</span> e ser campeão <span class="r-hl">sem perder um único mapa</span> nos playoffs. 💎</li>
+        <li><b>Busque o Major Perfeito.</b> A marca máxima é fechar <span class="r-hl">3-0 na Primeira Fase</span> e ser campeão <span class="r-hl">sem perder um único mapa</span> nos playoffs.</li>
       </ol>
       <p class="rules-note">Dica: clique em qualquer card de partida para ver o ranking de K/D daquele jogo. No fim, o jogador de maior impacto é eleito MVP do campeonato.</p>
     </details>
@@ -115,8 +114,7 @@
     <p class="invite-code">Sala <span class="mono" id="invite-code"></span></p>
     <div id="invite-form">
       <label for="invite-name-input" class="invite-label">Seu nome de time <span style="color:var(--t);">*</span></label>
-      <input type="text" id="invite-name-input" maxlength="24" required placeholder="Ex: Falcons BR" autocomplete="off"
-        style="width:100%; padding:12px 14px; background:var(--panel); border:1px solid var(--line); color:var(--text); font-size:16px;">
+      <input type="text" id="invite-name-input" maxlength="24" required placeholder="Ex: Falcons BR" autocomplete="off">
       <p class="name-hint">Escolha um nome: é ele que a outra pessoa vai ver na sala.</p>
       <p id="invite-error" role="alert" style="color:var(--danger); font-size:12.5px; min-height:18px; margin:5px 0 0;"></p>
       <button class="primary" id="btn-invite-join" type="button" style="width:100%; margin:6px 0 0;">Entrar no campeonato →</button>
@@ -134,10 +132,10 @@
     <div class="draft-layout">
       <aside class="draft-side">
         <div class="slots draft-slots" id="slots"></div>
-        <button class="secondary" id="btn-undo" type="button" hidden>↩ Desfazer última escolha</button>
+        <button class="secondary" id="btn-undo" type="button" hidden><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-undo"/></svg> Desfazer última escolha</button>
       </aside>
       <div class="draft-main">
-        <button class="rollbtn primary" id="btn-roll">🎲 Atualizar Lineups (3 restantes)</button>
+        <button class="rollbtn primary" id="btn-roll"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-dice"/></svg> Atualizar Lineups (3 restantes)</button>
         <p id="refresh-hint" style="color:var(--dim); font-size:12px; margin:4px 0 0;"></p>
         <div id="lineup-offers"></div>
       </div>
@@ -157,21 +155,21 @@
     </div>
     <p id="style-advice" class="style-advice" role="status"></p>
     <button class="primary" id="btn-start" type="button">Disputar o Major →</button>
-    <button class="secondary" id="btn-undo-team" type="button">↩ Desfazer última escolha</button>
+    <button class="secondary" id="btn-undo-team" type="button"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-undo"/></svg> Desfazer última escolha</button>
   </section>
 
   <!-- SIMULATION SCREEN -->
   <section id="screen-sim" class="screen">
     <div id="sim-content"></div>
-    <div class="action-bar"><button class="primary" id="btn-next" type="button" hidden>Continuar →</button><button class="secondary" id="btn-skip" type="button" hidden>⏭ Simular até o fim</button></div>
+    <div class="action-bar"><button class="primary" id="btn-next" type="button" hidden>Continuar →</button><button class="secondary" id="btn-skip" type="button" hidden><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-skip"/></svg> Simular até o fim</button></div>
   </section>
 
   <!-- RESULTS SCREEN -->
   <section id="screen-results" class="screen">
     <div id="results-content"></div>
     <div class="action-bar" id="result-actions">
-      <button class="primary" id="btn-share" type="button">📤 Compartilhar</button><button class="secondary" id="btn-retry" type="button">🔁 Tentar de novo com este time</button>
-      <button class="secondary" id="btn-restart" type="button">🆕 Montar outro time</button>
+      <button class="primary" id="btn-share" type="button"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-share"/></svg> Compartilhar</button><button class="secondary" id="btn-retry" type="button"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-repeat"/></svg> Tentar de novo com este time</button>
+      <button class="secondary" id="btn-restart" type="button"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-plus"/></svg> Montar outro time</button>
     </div>
   </section>
 

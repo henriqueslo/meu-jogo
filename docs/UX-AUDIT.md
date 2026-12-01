@@ -167,3 +167,16 @@ Princípio: tudo foi pensado para o celular (375 px); o desktop só herda. Só `
 | Leilão | jogador novo desliza (não repete ao enviar o lance); revelação em sequência com destaque no vencedor; **últimos 5 s do lance: relógio e barra vermelhos e pulsando** (não na revelação) | classe `urgent` |
 
 Testes: `test/motion.test.js` (regras do CSS: só transform/opacity, infinita só no alerta, durações, :hover só com mouse) e `e2e/motion.spec.js` (animação ligada e desligada, 375 px sem rolagem lateral, contraste AA do alerta nos dois temas).
+
+## Fase E · Interface V2 ("arena") — identidade, botões, links e performance
+
+Revisão de todas as telas (celular e desktop, escuro e claro) com as regras da skill ui-ux-pro-max. O que mudou:
+
+- **Camada única de interface** (`site/css/ui.css`, carregada depois de `game.css`/`pagina.css` em TODAS as páginas): tokens de forma (raios 10/14/18), elevação (`--sh-1`, `--sh-2`), movimento (`--dur-*`, `--ease`), links e foco. Os dois temas vêm das mesmas variáveis.
+- **Chanfros (`clip-path`) saíram.** Eles cortavam o anel de foco do teclado. Cantos arredondados e sombra suave no lugar; `--chamfer` virou `none`.
+- **Tipografia:** o texto corrido agora é do sistema (`system-ui`, 16 px, entrelinha 1,55: legível e sem custo de download); a Rajdhani ficou só em títulos, rótulos, botões e placares. O peso 500 da Rajdhani saiu (menos 2 arquivos) e há uma fonte de reserva com as métricas dela (`Rajdhani Fallback`) para a troca não saltar.
+- **Ícones SVG no lugar de emoji** (`site/icons.svg` + `site/js/icons.js`). Emoji não obedece ao tema e muda de aparelho para aparelho. Exceções deliberadas: o coração do banner de apoio (pedido do produto), bandeiras de país (dado) e o texto de compartilhar. A sequência de vitórias/derrotas virou quadradinhos em CSS (`.sq.w`, `.sq.l`), com ✓/✕ para não depender só da cor.
+- **Botões** com os cinco estados (repouso, hover, pressionado, foco por teclado, desabilitado) e estado de carregamento (`aria-busy`); alvo ≥ 50 px; só `transform`/sombra animam. **Links** com sublinhado de 2 px afastado, que escurece/clareia no hover. **Foco de teclado:** anel de 3 px com contraste ≥ 3:1 nos dois temas.
+- **Sem salto de layout:** a home media CLS 0,33; agora fica ≤ 0,02. Os blocos que dependem da API (Desafio, ranking, Multiplayer) ficam no lugar desde o início (o Top 5 tem esqueleto e completa com "vaga aberta": sempre 5 linhas) e somem se não houver backend.
+- **Performance:** a home baixa 3 fontes (eram 4), pré-carrega só as 2 críticas e usa 3 CSS; nenhum recurso de terceiros.
+- Testes novos (`e2e/ui-profissional.spec.js`): nenhum emoji estrutural em todas as telas (solo e multiplayer) nos dois temas, foco visível em cada parada do Tab, botões e links, tipografia das páginas e orçamento de performance (CLS, fontes, CSS).

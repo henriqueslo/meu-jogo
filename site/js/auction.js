@@ -3,6 +3,7 @@
 import { ROLES } from "./data.js";
 import { esc, flagEmoji } from "./render.js";
 import { styleChooserHTML, squadLineHTML, STYLE_NAME } from "./parts.js";
+import { ico } from "./icons.js";
 
 /* Valida o lance digitado (texto) contra o máximo que o servidor informou. O servidor valida de novo: isto só dá
  * o motivo na hora e liga/desliga o botão. */
@@ -26,23 +27,23 @@ const slotText = (p) => `${flagEmoji(p.pais)} ${esc(p.nick)}`;
 /* O quadro de jogadores: moedas, vagas e o que cada um está fazendo (nunca o valor do lance). */
 export function boardHTML(v) {
   const estado = (p) => {
-    if (!p.connected) return "⚠️ offline";
-    if (v.phase === "style") return p.ready ? "pronto ✅" : "escolhendo o estilo…";
+    if (!p.connected) return ico("warning") + " offline";
+    if (v.phase === "style") return p.ready ? ico("check") + " pronto" : "escolhendo o estilo…";
     if (v.step === "bidding") return !p.eligible ? `já tem ${esc(v.lot.role)}` : p.submitted ? "enviou ✓" : "pensando…";
     return "";
   };
   const fora = v.phase === "auction" ? v.players.filter((p) => !p.connected) : [];
-  const aviso = fora.length ? `<p class="away-warn" role="status">⚠️ ${fora.map((p) => esc(p.name)).join(", ")} ${fora.length > 1 ? "estão offline" : "está offline"}. Se não voltar logo, o leilão será cancelado.</p>` : "";
+  const aviso = fora.length ? `<p class="away-warn" role="status">${ico("warning")} ${fora.map((p) => esc(p.name)).join(", ")} ${fora.length > 1 ? "estão offline" : "está offline"}. Se não voltar logo, o leilão será cancelado.</p>` : "";
   return aviso + `<ul class="auction-board" aria-label="Jogadores">${v.players.map((p, i) => `
     <li><span class="pn">${esc(p.name)}${i === v.you.slot ? " (você)" : ""}${p.host ? ' <span class="badge Underdog">dono</span>' : ""}</span>
-      <span class="pc">🪙 ${p.coins} · ${p.filled}/${ROLES.length}</span><span class="ps">${estado(p)}</span></li>`).join("")}</ul>`;
+      <span class="pc">${ico("coin")} ${p.coins} · ${p.filled}/${ROLES.length}</span><span class="ps">${estado(p)}</span></li>`).join("")}</ul>`;
 }
 
 function squadHTML(v) {
   const sq = v.you.squad;
   return `<ol class="auction-squad" aria-label="Seu elenco">${ROLES.map((r) => {
     const p = sq[r];
-    return p ? `<li class="filled"><b>${esc(r)}</b><span class="nm">${slotText(p)}</span><small>${p.price > 0 ? `🪙 ${p.price}` : "de graça"}</small></li>`
+    return p ? `<li class="filled"><b>${esc(r)}</b><span class="nm">${slotText(p)}</span><small>${p.price > 0 ? `${ico("coin")} ${p.price}` : "de graça"}</small></li>`
              : `<li><b>${esc(r)}</b><span class="nm dim">—</span></li>`;
   }).join("")}</ol>`;
 }
@@ -83,7 +84,7 @@ function revealHTML(v) {
   const empate = l.tie === "speed" ? `Empate em ${l.price}: ${esc(v.players[l.winner].name)} levou por ter dado o lance primeiro.`
                : l.tie === "draw" ? `Empate em ${l.price} no mesmo instante: decidido por sorteio.` : "";
   return `<section class="reveal" role="region" aria-label="Revelação"><p class="reveal-win">${frase}</p>${empate ? `<p class="reveal-tie">${empate}</p>` : ""}
-    <ul class="reveal-bids" aria-label="Lances revelados">${l.bids.map((b) => `<li class="${b.slot === l.winner ? "win" : ""}"><span>${esc(b.name)}</span><b>${b.amount > 0 ? `🪙 ${b.amount}` : "passou"}</b></li>`).join("")}</ul></section>`;
+    <ul class="reveal-bids" aria-label="Lances revelados">${l.bids.map((b) => `<li class="${b.slot === l.winner ? "win" : ""}"><span>${esc(b.name)}</span><b>${b.amount > 0 ? `${ico("coin")} ${b.amount}` : "passou"}</b></li>`).join("")}</ul></section>`;
 }
 
 /* O leilão aberto (e a revelação). `leave` = HTML do botão de sair. */
@@ -97,7 +98,7 @@ export function auctionHTML(v, bidText, leave) {
       <div class="auction-main">${lotHTML(v)}<p class="remaining">Ainda vão aparecer: ${resta}</p>
         <div id="auction-controls">${v.step === "reveal" && v.last ? revealHTML(v) : controlsHTML(v, bidText)}</div>${last}</div>
       <div class="auction-side">
-        <div class="stage-label">Seu time</div><p class="me-line">🪙 ${v.you.coins} moedas · ${vagas}/${ROLES.length} vagas</p>${squadHTML(v)}
+        <div class="stage-label">Seu time</div><p class="me-line">${ico("coin")} ${v.you.coins} moedas · ${vagas}/${ROLES.length} vagas</p>${squadHTML(v)}
         <div class="stage-label">Jogadores</div><div id="auction-board">${boardHTML(v)}</div></div></div>
     ${leave}</div>`;
 }
@@ -107,7 +108,7 @@ export function auctionStyleHTML(v, pendingStyle, leave) {
   const y = v.you, ninguemFalta = v.players.every((p) => p.ready);
   const fills = v.fills.length
     ? `<section class="card"><b>Vagas completadas de graça</b> (com os jogadores mais fracos que sobraram):<ul class="fills">${v.fills.map((f) => `<li>${esc(v.players[f.slot].name)}: ${esc(f.role)} — ${esc(f.nick)}</li>`).join("")}</ul></section>` : "";
-  const force = y.canControl && !ninguemFalta ? `<button class="secondary" id="cup-force" type="button">⏩ Completar automaticamente quem faltar</button>` : "";
+  const force = y.canControl && !ninguemFalta ? `<button class="secondary" id="cup-force" type="button">${ico("skip")} Completar automaticamente quem faltar</button>` : "";
   const escolha = y.style
     ? `<p style="color:var(--dim);">Estilo <b>${esc(STYLE_NAME[y.style])}</b> escolhido. Aguardando os outros jogadores…</p>${force}${leave}`
     : `<div id="cup-style">${styleChooserHTML(y.squad, pendingStyle)}</div>${fills}<div class="stage-label">Jogadores</div>${boardHTML(v)}${force}

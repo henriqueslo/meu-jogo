@@ -1,12 +1,11 @@
 /* Página do ranking completo do Desafio diário (o "Ver mais" da home). Só leitura: pede o dia e as 50 primeiras posições. */
-import { fetchDaily, fetchBoard } from "./daily.js";
+import { fetchDaily, fetchBoard, tierHTML } from "./daily.js";
 import { esc } from "./render.js";
 
-const TIER = { 4: "💎 Perfeito", 3: "🏆 Campeão", 2: "Playoffs", 1: "Suíço" };
 const $ = (id) => document.getElementById(id);
 
 const linha = (r) => `<li><b class="mono">#${r.rank}</b><span class="rk-name">${esc(r.team_name)}</span>
-  <small>${esc(TIER[r.tier] ?? "")} · ${r.wins}-${r.losses} · força ${r.forca}</small></li>`;
+  <small>${tierHTML(r.tier)} · ${r.wins}-${r.losses} · força ${r.forca}</small></li>`;
 
 async function init() {
   const daily = await fetchDaily();

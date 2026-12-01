@@ -149,13 +149,13 @@ export async function shareResult(btn, lastShareData, lastShareText){
     if(navigator.clipboard && navigator.clipboard.writeText){
       await navigator.clipboard.writeText(lastShareText);
     }
-    setLabel('✅ Card baixado!', 2200);
+    setLabel('Card baixado!', 2200);
   }catch(e){
     // usuário cancelou o share sheet: não é erro, não mostra nada
     if(e && e.name === 'AbortError') return;
     try{
       if(navigator.clipboard) await navigator.clipboard.writeText(lastShareText);
-      setLabel('✅ Texto copiado!', 2200);
+      setLabel('Texto copiado!', 2200);
     }catch(_){ setLabel('Não foi possível compartilhar', 2600); }
   }
 }

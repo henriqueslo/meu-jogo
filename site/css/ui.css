@@ -1,0 +1,224 @@
+/* ==========================================================================================================
+ * Minha LineUp · camada de interface V2 ("arena"): carregada DEPOIS de game.css/pagina.css em todas as páginas.
+ * Cantos arredondados e elevação suave no lugar dos chanfros (o clip-path cortava o anel de foco), tipografia legível
+ * (texto corrido no fonte do sistema; Rajdhani só para títulos, rótulos, botões e placares), ícones SVG no lugar de emoji,
+ * botões e links com todos os estados, e esqueletos que reservam espaço (sem saltos de layout).
+ * Os dois temas (escuro/claro) vêm das MESMAS variáveis: nada aqui usa cor fixa fora delas.
+ * ========================================================================================================== */
+
+:root{
+  --chamfer:none; --chamfer-sm:none;
+  --r-sm:10px; --r-md:14px; --r-lg:18px;
+  --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-display:'Rajdhani','Rajdhani Fallback','Segoe UI',system-ui,sans-serif;
+  /* movimento: um vocabulário só (duração curta, saída rápida, sem quicar) */
+  --dur-1:.12s; --dur-2:.2s; --dur-3:.3s; --ease:cubic-bezier(.2,.8,.2,1);
+  /* elevação */
+  --sh-1:0 1px 2px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.025) inset;
+  --sh-2:0 10px 28px rgba(0,0,0,.38);
+  --glow:0 8px 22px rgba(224,149,58,.32);
+  /* links e foco */
+  --link:#7FBFF5; --link-hover:#F0A03C; --focus:#8CC8FF;
+}
+:root[data-theme="light"]{
+  --sh-1:0 1px 2px rgba(20,32,44,.10), 0 1px 1px rgba(20,32,44,.04);
+  --sh-2:0 12px 30px rgba(20,32,44,.15);
+  --glow:0 8px 20px rgba(200,118,24,.30);
+  --link:#0F5CA8; --link-hover:#8A4905; --focus:#0B5FA5;
+}
+
+/* ---------- base ---------- */
+html{-webkit-text-size-adjust:100%; scroll-behavior:smooth;}
+body{font-family:var(--font-ui); font-weight:400; line-height:1.55; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; letter-spacing:0;}
+h1,h2,h3,button,.stage-label,.badge,.home-label,.invite-label,.progress,.campaign-title,.strength-title,.j-stage,.role-pill,.vs,.tag-sug,
+.phase-kicker,.phase-title,.phase-sub,.mine-tag,.score,.campaign-record,.strength-num,.apoio-banner,.pix-label,.apoio-btn,.page-title,.auction-count,.bid-label,
+th,.slot .role,.slot .nick,.player-chip b,.style-opt b,.lname,.rating,.mode-card h3{font-family:var(--font-display);}
+.mono,.score,.lot-rating,.auction-timer,.rating,.maprow,.share-box,code{font-family:'JetBrains Mono','Consolas',ui-monospace,monospace;}
+::selection{background:color-mix(in srgb, var(--ct) 35%, transparent);}
+:where(button,a,input,summary,[tabindex],[role="radio"]):focus-visible{outline:3px solid var(--focus); outline-offset:3px; border-radius:var(--r-sm);}
+:where(button,[role="radio"]){-webkit-tap-highlight-color:transparent; touch-action:manipulation;}
+
+/* ícones SVG (site/icons.svg): na cor do texto, alinhados à linha */
+.ico{width:1.2em; height:1.2em; flex:none; vertical-align:-.22em; margin-right:.5em; pointer-events:none;}
+
+/* ---------- links ---------- */
+a{
+  color:var(--link); text-decoration-line:underline; text-decoration-thickness:2px; text-underline-offset:3px;
+  text-decoration-color:color-mix(in srgb, currentColor 38%, transparent);
+  transition:color var(--dur-1) var(--ease), text-decoration-color var(--dur-1) var(--ease);
+}
+a:hover{color:var(--link-hover); text-decoration-color:currentColor;}
+a:active{opacity:.85;}
+.logo-link, header a, .apoio-banner, footer a, .btn-link, .back-link{text-decoration-line:none;}
+.btn-link, .back-link{font-weight:600; color:var(--link);}
+.btn-link:hover, .back-link:hover{text-decoration-line:underline;}
+footer{font-size:13px; line-height:1.65; padding-block:16px 20px;}
+footer p{margin-bottom:6px !important;}
+footer a{display:inline-block; padding:3px 4px; margin:0 -2px; border-bottom:0; color:var(--dim); border-radius:6px;}
+footer a:hover{color:var(--text); background:color-mix(in srgb, var(--text) 8%, transparent);}
+
+/* ---------- cabeçalho ---------- */
+header{padding-block:12px; gap:10px;}          /* só o vertical: o horizontal do desktop alinha o logo com o conteúdo (game.css) */
+header h1{display:inline-flex; align-items:center; gap:.5em;}
+.logo-mark{width:30px; height:30px; flex:none;}
+.logo-link{display:inline-flex; align-items:center;}
+.theme-toggle{border-radius:50%; background:var(--panel2); border:1px solid var(--line-strong); box-shadow:var(--sh-1);
+  transition:transform var(--dur-2) var(--ease), border-color var(--dur-2), background-color var(--dur-2);}
+.theme-toggle .ico{width:22px; height:22px; margin:0; vertical-align:middle;}
+@media (hover:hover){.theme-toggle:hover{border-color:var(--ct); transform:rotate(12deg);}}
+.theme-toggle:active{transform:scale(.92);}
+@media (max-width:699px){ header .tag{display:none;} }      /* no celular a faixa de texto só ocupava uma linha inteira */
+
+/* ---------- telas ---------- */
+main{padding-top:16px;}
+.stage-label{margin-top:18px;}
+.screen.active{animation:screenIn var(--dur-3) var(--ease) both;}
+@keyframes screenIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:none;}}
+
+/* ---------- painéis ---------- */
+.card,.mode-card,.lineup-card,.campaign,.strength,.next-steps,.result-hero,.achievement,.others,.squad-line,.you-status,#invite-gone,.home-notice,
+.slot,.style-opt,.player-chip,.top5 li,.journey li,.bracket-match,.rules li,.steps li,.slots-missing,.share-box,.box,.ranking-list li,
+.bid-box,.bid-state,.reveal,.lot-card,.auction-board li,.auction-squad li,.reveal-bids li,.away-warn,.pix-code{border-radius:var(--r-md);}
+.card,.mode-card,.lineup-card,.campaign,.strength,.next-steps,.result-hero,.achievement,.others,.box{border-radius:var(--r-lg);}
+.card:not(.mine),.mode-card,.campaign,.strength,.next-steps,.lineup-card,.box{box-shadow:var(--sh-1);}
+.card::before{border-radius:var(--r-lg) var(--r-lg) 0 0;}
+.lineup-card{border-left-width:4px;}
+.slot.filled{box-shadow:inset 0 1px 0 color-mix(in srgb, var(--ct) 40%, transparent), var(--sh-1);}
+.stage-label{font-size:13px; letter-spacing:2.2px;}
+.stage-label::after{height:2px; width:36px; border-radius:2px;}
+
+/* ---------- botões ---------- */
+.rollbtn,.primary,.secondary,.apoio-btn{
+  border-radius:var(--r-md); min-height:50px; padding:12px 22px; font-size:15px; letter-spacing:.9px; line-height:1.15;
+  clip-path:none; border:0; gap:0;
+  transition:transform var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease), filter var(--dur-2);
+}
+.primary,.apoio-btn{
+  background:linear-gradient(180deg, #F6B759 0%, var(--t-fill) 100%); color:#1A1208;
+  box-shadow:0 1px 0 rgba(255,255,255,.38) inset, 0 4px 14px rgba(224,149,58,.24);
+}
+.secondary,.apoio-btn-sec{
+  background:var(--panel2); color:var(--text); box-shadow:inset 0 0 0 1.5px var(--line-strong), var(--sh-1);
+}
+.apoio-btn-sec{border:0;}
+@media (hover:hover){
+  .primary:hover:not(:disabled),.apoio-btn:hover:not(:disabled){transform:translateY(-1px); filter:none; box-shadow:0 1px 0 rgba(255,255,255,.45) inset, var(--glow);}
+  .secondary:hover:not(:disabled),.apoio-btn-sec:hover:not(:disabled){transform:translateY(-1px); filter:none; background:var(--panel); box-shadow:inset 0 0 0 1.5px var(--ct), var(--sh-2);}
+}
+.primary:active:not(:disabled),.secondary:active:not(:disabled),.rollbtn:active:not(:disabled),.apoio-btn:active:not(:disabled){
+  transform:translateY(0) scale(.985); filter:none; transition-duration:.05s;
+}
+.primary:disabled,.secondary:disabled,.rollbtn:disabled{opacity:.42; cursor:not-allowed; box-shadow:none; transform:none;}
+.rollbtn{width:100%; margin:0 0 6px;}
+button[aria-busy="true"]{position:relative; color:transparent !important; pointer-events:none;}
+button[aria-busy="true"]::after{content:""; position:absolute; inset:0; margin:auto; width:20px; height:20px; border-radius:50%;
+  border:3px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color:#1A1208; animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+button .ico{margin-right:.55em;}
+
+/* chips de jogador do draft e opções de estilo */
+.player-chip{border:0; padding:9px 13px; box-shadow:inset 0 0 0 1.5px var(--line), var(--sh-1);
+  transition:transform var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease), background-color var(--dur-2);}
+@media (hover:hover){.player-chip:hover{background:var(--panel); box-shadow:inset 0 0 0 1.5px var(--t), var(--sh-2);}}
+.player-chip b{font-size:15px;}
+.style-opt{transition:transform var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease);}
+@media (hover:hover){.style-opt:hover{transform:translateY(-1px); box-shadow:inset 0 0 0 1.5px var(--ct), var(--sh-2);}}
+.style-opt.sel{box-shadow:inset 0 0 0 2px var(--t), 0 6px 18px color-mix(in srgb, var(--t) 22%, transparent);}
+
+/* ---------- campos ---------- */
+input[type="text"]{
+  width:100%; background:var(--panel); color:var(--text); border:1.5px solid var(--line-strong); border-radius:var(--r-md);
+  min-height:52px; padding:12px 16px; font:600 16px/1.2 var(--font-ui); letter-spacing:.2px; clip-path:none;
+  transition:border-color var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease);
+}
+input[type="text"]:hover{border-color:var(--dim);}
+input[type="text"]:focus{border-color:var(--ct) !important;}
+input[type="text"]:focus-visible{outline:3px solid var(--focus); outline-offset:2px;}
+input::placeholder{color:var(--dim); opacity:.85; font-weight:400;}
+#room-code-input{text-transform:uppercase; letter-spacing:4px; text-align:center;}
+.join-row input{width:auto;}
+.name-hint,.offers-legend{font-size:13.5px;}
+
+/* ---------- início ---------- */
+.home-label{font-size:13px;}
+.mode-card{padding:16px; gap:10px; border:1px solid var(--line); border-top-width:3px;
+  transition:transform var(--dur-2) var(--ease), box-shadow var(--dur-2) var(--ease), border-color var(--dur-2);}
+.mode-quick{--accent:var(--t); border-top-color:var(--t);} .mode-daily{--accent:var(--ct); border-top-color:var(--ct);}
+.mode-cup{--accent:var(--gold); border-top-color:var(--gold);} .mode-auction{--accent:var(--t); border-top-color:var(--t);}
+.mode-join{--accent:var(--ct); border-top-color:var(--ct);}
+@media (hover:hover){.mode-card:hover{transform:translateY(-2px); box-shadow:var(--sh-2);}}
+.mode-card h3{display:flex; align-items:center; gap:.55em; font-size:18px; letter-spacing:.5px;}
+.mode-card h3 .ico{width:1.7em; height:1.7em; margin:0; padding:.32em; border-radius:10px; color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 16%, transparent);}
+.mode-card p{font-size:15px; line-height:1.45;}
+.top5 li{border:1px solid var(--line); min-height:38px; font-size:14.5px; transition:background-color var(--dur-2);}
+.top5 li.vago{border-style:dashed; color:var(--dim); background:transparent; box-shadow:none;}
+.top5 li.vago .t5-name{font-weight:400;}
+.top5 li:first-child{border-color:color-mix(in srgb, var(--gold) 55%, var(--line));}
+.top5 small .ico,.ranking-list small .ico{width:1.05em; height:1.05em; margin-right:.3em; color:var(--gold);}
+.steps li,.rules li{font-size:15px; line-height:1.5; border:1px solid var(--line);}
+.steps li{padding-block:10px;} .steps li::before{top:9px;}
+.steps li::before,.rules li::before{font-size:20px;}
+
+/* esqueletos: reservam o espaço dos blocos que dependem da API (sem salto de layout quando ela responde) */
+.top5 li.skel{border:0; background:var(--panel); min-height:38px; padding:0; animation:skelPulse 1.3s ease-in-out infinite;}
+@keyframes skelPulse{50%{opacity:.5;}}
+
+/* ---------- campanha, resultado e rodadas ---------- */
+.campaign-track{display:flex; gap:6px; margin-top:8px;}
+.sq{width:22px; height:22px; border-radius:6px; display:inline-flex; align-items:center; justify-content:center; font:700 13px/1 var(--font-display); color:#0b1410;}
+.sq.w{background:var(--good);} .sq.w::after{content:"✓";}
+.sq.l{background:var(--danger); color:#fff;} .sq.l::after{content:"✕";}
+.result-hero h2{display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:.1em; font-size:28px;}
+.result-hero h2 .ico{width:1.15em; height:1.15em; margin-right:.4em;}
+.result-hero.gold{box-shadow:0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent), var(--sh-2);}
+.journey li{border:1px solid var(--line); border-left-width:4px;}
+.j-res{border-radius:7px;}
+.campaign,.strength{border:1px solid var(--line);}
+.bracket-match,.slot,.style-opt{border:0;}
+.others summary{border-radius:var(--r-lg);}
+.others summary::marker{color:var(--ct);}
+.strength-bar{border-radius:6px; height:10px;} .strength-bar .fill{border-radius:6px; transition:width var(--dur-3) var(--ease);}
+.badge{border-radius:7px;}
+.role-pill{border-radius:999px; padding:2px 11px;}
+
+/* barra de ações fixa: mais respiro e sombra suave para destacar do conteúdo */
+.action-bar{gap:10px; border-top:1px solid var(--line); box-shadow:0 -12px 24px -16px rgba(0,0,0,.45);}
+.action-bar > button{margin:0;}
+
+/* ---------- leilão ---------- */
+.lot-card{border:1px solid var(--line); border-top:3px solid var(--gold); box-shadow:var(--sh-2);}
+.lot-card h3{font-size:30px;}
+.bid-box{border:1px solid var(--line); box-shadow:var(--sh-1);}
+.bid-row input{border-radius:var(--r-md); font-size:22px; font-family:'JetBrains Mono',monospace;}
+.timer-bar{border-radius:4px; overflow:hidden;}
+.reveal{border:1px solid var(--line); box-shadow:var(--sh-1);}
+.auction-board li,.auction-squad li{border:1px solid var(--line);}
+.away-warn{border:1px solid var(--danger);}
+.pc .ico,.me-line .ico,.reveal-bids .ico,.auction-squad .ico{color:var(--gold);}
+
+/* ---------- páginas informativas ---------- */
+.page-title{font-size:34px; line-height:1.1;}
+.updated{font-size:14px;}
+main p, main li{font-size:inherit;}
+.box{border:1px solid var(--line); font-size:15.5px;}
+.ranking-list li{border:1px solid var(--line); border-left-width:4px;}
+table{border-radius:var(--r-md); overflow:hidden; border:1px solid var(--line);}
+.pix-qr{border-radius:var(--r-lg); overflow:hidden; padding:10px; line-height:0;}
+.pix-code{border-radius:var(--r-md);}
+code{border-radius:6px;}
+
+/* ---------- banner de apoio ---------- */
+.apoio-banner,.apoio-banner:hover,.apoio-banner:focus-visible{color:var(--bg);}      /* o link global mudaria a cor no hover e quebraria o contraste da faixa */
+.apoio-banner{margin-top:20px; letter-spacing:2px; transition:filter var(--dur-2), background-color var(--dur-2);}
+.apoio-banner:focus-visible{outline-offset:-6px; border-radius:0;}
+
+/* ---------- rolagem e densidade ---------- */
+@media (min-width:1024px){
+  main{padding-top:24px;}
+  .mode-card{padding:16px;}
+}
+@media (max-width:480px){
+  .mode-card{padding:14px;}
+  .result-hero h2{font-size:25px;}
+}

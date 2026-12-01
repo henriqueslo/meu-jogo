@@ -55,11 +55,14 @@ export async function fetchBoard(day, limit = 10, { fresh = false } = {}) {
   } catch { return null; }
 }
 
-const TIER = { 4: "💎 Perfeito", 3: "🏆 Campeão", 2: "Playoffs", 1: "Suíço" };
+import { ico } from "./icons.js";
+/* A categoria do resultado, com ícone SVG (HTML pronto: só texto fixo). */
+export const tierHTML = (t) => ({ 4: ico("gem") + " Perfeito", 3: ico("trophy") + " Campeão", 2: "Playoffs", 1: "Suíço" }[t] ?? "");
 
 /* Itens compactos do Top 5 da home (uma linha cada). `esc`: nomes de outros jogadores são dado não confiável. */
 export function topFiveHTML(rows, esc) {
-  return rows.slice(0, 5).map((r) => `<li><b class="mono">#${r.rank}</b><span class="t5-name">${esc(r.team_name)}</span><small>${esc(TIER[r.tier] ?? "")} · ${r.wins}-${r.losses}</small></li>`).join("");
+  const vagas = Array.from({ length: Math.max(0, 5 - rows.length) }, (_, i) => `<li class="vago"><b class="mono">#${rows.length + i + 1}</b><span class="t5-name">Vaga aberta</span><small>jogue o desafio</small></li>`);   // sempre 5 linhas: a altura não muda quando o ranking enche (sem salto de layout)
+  return rows.slice(0, 5).map((r) => `<li><b class="mono">#${r.rank}</b><span class="t5-name">${esc(r.team_name)}</span><small>${tierHTML(r.tier)} · ${r.wins}-${r.losses}</small></li>`).join("") + vagas.join("");
 }
 
 /* `esc` vem do ui.js: nomes de outros jogadores são dado não confiável. */
@@ -67,5 +70,5 @@ export function boardHTML(rows, esc) {
   if (!rows || !rows.length) return `<p style="color:var(--dim); font-size:13px;">Ainda ninguém no ranking de hoje.</p>`;
   return rows.map((r) => `<div class="card row" style="padding:8px 12px;">
     <span><b class="mono">#${r.rank}</b> ${esc(r.team_name)}
-      <small style="color:var(--dim);"> · ${esc(TIER[r.tier] ?? "")} · ${r.wins}-${r.losses} · força ${r.forca}</small></span></div>`).join("");
+      <small style="color:var(--dim);"> · ${tierHTML(r.tier)} · ${r.wins}-${r.losses} · força ${r.forca}</small></span></div>`).join("");
 }

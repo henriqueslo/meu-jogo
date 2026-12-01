@@ -11,6 +11,7 @@ import {
 } from "./parts.js";
 import { shareResult, prepareShare } from "./share.js";
 import { iniciarTema } from "./theme.js";
+import { ico } from "./icons.js";
 import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML, diaMudou } from "./daily.js";
 import { esc, flagEmoji, slotHTML, draftSlotsHTML, papelNovo, offersHTML, lineupById } from "./render.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "./moderation.js";
@@ -53,7 +54,7 @@ function showOffers() {
   $("lineup-offers").innerHTML = offersHTML(state.draft.offers.map(lineupById), state.squad);
   const btn = $("btn-roll"), hint = $("refresh-hint"), n = state.draft.refreshesLeft;
   btn.disabled = n <= 0;
-  btn.textContent = n <= 0 ? "Sem atualizações — escolha um jogador" : `🎲 Atualizar Lineups (${n} restante${n > 1 ? "s" : ""})`;
+  btn.innerHTML = n <= 0 ? "Sem atualizações — escolha um jogador" : `${ico("dice")} Atualizar Lineups (${n} restante${n > 1 ? "s" : ""})`;
   hint.textContent = n <= 0 ? "Você usou as 3 atualizações desta vaga. Escolha um dos jogadores acima pra seguir." : "";
 }
 
@@ -360,8 +361,8 @@ function nextStepsHTML() {
     <h3>E agora?</h3>
     <p>Chame amigos para um campeonato${daily ? " ou entre no desafio de hoje, em que todos jogam o mesmo baralho" : ""}.</p>
     <div class="next-actions">
-      <button class="secondary" id="btn-next-cup" type="button">🏆 Criar campeonato</button>
-      ${daily ? '<button class="secondary" id="btn-next-daily" type="button">📅 Desafio diário</button>' : ""}
+      <button class="secondary" id="btn-next-cup" type="button">${ico("trophy")} Criar campeonato</button>
+      ${daily ? '<button class="secondary" id="btn-next-daily" type="button">${ico("calendar")} Desafio diário</button>' : ""}
     </div></section>`;
 }
 
@@ -369,7 +370,7 @@ function renderResults() {
   showScreen("screen-results");
   const t = state.tournament, s = summarize(t), you = t.teams.find((x) => x.isUser);
   const hero = heroFor(s, you);
-  let html = `<section class="result-hero ${hero.cls}"><h2>${esc(hero.title)}</h2><p>${esc(hero.sub)}</p></section>`;
+  let html = `<section class="result-hero ${hero.cls}"><h2>${hero.icon ? ico(hero.icon) : ""}${esc(hero.title)}</h2><p>${esc(hero.sub)}</p></section>`;
   html += '<div class="result-cols"><div class="result-col">' + journeyHTML(state.journey);
   html += `<div class="stage-label">Sua lineup · força ${you.forca}</div><div class="slots">` +
     ROLES.map((r) => `<div class="slot filled">${slotHTML(r, state.squad[r], false)}</div>`).join("") + `</div>`;
@@ -436,9 +437,7 @@ $("btn-restart").addEventListener("click", () => {
 /* O Desafio, o Top 5 e o Multiplayer só aparecem se a API responder; sem backend o Modo rápido segue normal. */
 async function initDaily() {
   state.daily = await fetchDaily();
-  if (!state.daily) return;
-  $("daily-card").hidden = false;
-  $("multi-block").hidden = false;
+  if (!state.daily) { for (const id of ["daily-card", "multi-block", "daily-board-start"]) $(id).hidden = true; return; }   // sem backend: só o Modo rápido
   refreshStartControls();
   refreshTop5();
 }
@@ -466,10 +465,11 @@ async function refreshTop5() {
   if (!top5Dirty && Date.now() - top5At < TOP5_MS) return;
   const fresh = top5Dirty; top5Dirty = false; top5At = Date.now();
   const rows = await fetchBoard(state.daily.day, 5, { fresh });
+  $("top5-list").removeAttribute("aria-busy");
   if (rows && rows.length) {
     $("top5-list").innerHTML = topFiveHTML(rows, esc);
     $("daily-board-start").hidden = false;
-  }
+  } else $("daily-board-start").hidden = true;                      // ninguém no ranking (ou falhou): some, em vez de ficar com o esqueleto
 }
 
 function dailySection() {
@@ -479,7 +479,7 @@ function dailySection() {
     <div id="daily-board"></div>`;
   $("results-content").appendChild(box);
   const btn = document.createElement("button");
-  btn.className = "primary"; btn.id = "btn-submit-daily"; btn.type = "button"; btn.textContent = "🏁 Enviar ao ranking";
+  btn.className = "primary"; btn.id = "btn-submit-daily"; btn.type = "button"; btn.innerHTML = ico("flag") + " Enviar ao ranking";
   $("result-actions").prepend(btn);                        // ação principal do desafio: na barra fixa
   btn.addEventListener("click", async () => {
     btn.disabled = true;
@@ -487,7 +487,7 @@ function dailySection() {
     const msg = $("daily-msg");
     if (r.ok) {
       markPlayed(state.daily.day); top5Dirty = true;
-      msg.textContent = r.capped ? `✅ Enviado! Você ficou além do #${r.rank - 1} hoje.` : `✅ Enviado! Você está em #${r.rank} hoje.`;
+      msg.innerHTML = ico("check") + " " + (r.capped ? `Enviado! Você ficou além do #${r.rank - 1} hoje.` : `Enviado! Você está em #${r.rank} hoje.`);
       btn.remove();
     } else if (r.slug === "invalid-draft" && await renovarDesafio({ force: true })) {
       msg.textContent = "O desafio foi renovado (o dia virou) e este draft não vale mais. Volte ao início e jogue o desafio de hoje.";

@@ -1,5 +1,5 @@
 /* Fase C3 (docs/UX-AUDIT.md, U-11): durante o torneio o jogador sempre sabe ONDE ESTÁ.
- *   - painel “Sua campanha” (placar, sequência 🟩🟥 e o que falta) em toda etapa;
+ *   - painel “Sua campanha” (placar, sequência de vitórias e derrotas e o que falta) em toda etapa;
  *   - só o jogo dele aparece inteiro; os outros ficam recolhidos;
  *   - “Simular até o fim” para quem já conhece o jogo. */
 import { test, expect } from "@playwright/test";
@@ -9,7 +9,8 @@ import { SEEDS } from "./seeds.js";
 test.use({ viewport: { width: 375, height: 812 } });
 
 const painel = (page) => page.getByRole("region", { name: /Sua campanha/ });
-const sequencia = async (page) => ((await painel(page).innerText()).match(/[🟩🟥]/gu) ?? []).join("");
+/* a sequência é feita de quadradinhos desenhados em CSS (.sq.w vitória, .sq.l derrota), não de emoji */
+const sequencia = async (page) => (await painel(page).locator(".sq").evaluateAll((qs) => qs.map((q) => (q.classList.contains("w") ? "V" : "D")).join("")));
 
 test("painel de campanha: placar, sequência e o que falta, rodada a rodada (campeão 3-0)", async ({ page }) => {
   const game = new GamePage(page);
@@ -17,13 +18,13 @@ test("painel de campanha: placar, sequência e o que falta, rodada a rodada (cam
 
   await expect(painel(page)).toBeVisible();
   await expect(painel(page)).toContainText("1-0");
-  expect(await sequencia(page)).toBe("🟩");
+  expect(await sequencia(page)).toBe("V");
   await expect(painel(page)).toContainText(/mais 2 vitórias/);          // 3 vitórias classificam
   await expect(painel(page)).toContainText(/mais 3 derrotas/);          // 3 derrotas eliminam
 
   await game.next.click();
   await expect(painel(page)).toContainText("2-0");
-  expect(await sequencia(page)).toBe("🟩🟩");
+  expect(await sequencia(page)).toBe("VV");
   await expect(painel(page)).toContainText(/mais 1 vitória\b/);
 
   await game.next.click();
@@ -31,12 +32,12 @@ test("painel de campanha: placar, sequência e o que falta, rodada a rodada (cam
   await expect(painel(page)).toContainText(/Classificado/);
 });
 
-test("painel de campanha: eliminado no suíço (0-3) vê 🟥🟥🟥 e o aviso, e o painel continua depois", async ({ page }) => {
+test("painel de campanha: eliminado no suíço (0-3) vê três derrotas e o aviso, e o painel continua depois", async ({ page }) => {
   const game = new GamePage(page);
   await game.playWithSeed(SEEDS.eliminado_0_3);
   await game.next.click(); await game.next.click();
   await expect(painel(page)).toContainText("0-3");
-  expect(await sequencia(page)).toBe("🟥🟥🟥");
+  expect(await sequencia(page)).toBe("DDD");
   await expect(painel(page)).toContainText(/Eliminado na Primeira Fase/);
   await game.next.click();                                              // o torneio segue sem você
   await expect(painel(page)).toBeVisible();

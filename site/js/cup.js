@@ -12,12 +12,13 @@ import {
   heroOutcome, journeyHTML, cupShare,
 } from "./parts.js";
 import { shareResult, prepareShare } from "./share.js";
+import { ico } from "./icons.js";
 import { auctionHTML, auctionStyleHTML, auctionKey, boardHTML, checkBid } from "./auction.js";
 
 const $ = (id) => document.getElementById(id);
 const DEFAULT_STYLE = "tatico";
 const STATUS = {
-  champion: "🏆 Campeão", eliminated: "Eliminado no suíço", qualified: "Playoffs", active: "Em disputa",
+  champion: "Campeão", eliminated: "Eliminado no suíço", qualified: "Playoffs", active: "Em disputa",
   "out:Quartas": "Caiu nas quartas", "out:Semifinal": "Caiu na semifinal", "out:Final": "Vice-campeão",
 };
 const EVENT_TITLE = { qf: "Quartas de final · Bo3", sf: "Semifinal · Bo3", final: "Grande final · Bo5", seed: "Playoffs · chaveamento" };
@@ -141,7 +142,7 @@ function render() {
 const playersHTML = (v, withProgress) => `<div class="card" style="padding:8px 12px;">${v.players.map((p, i) => `
   <div class="row" style="font-size:13px; padding:2px 0;">
     <span>${i === v.you.slot ? "<b>" : ""}${esc(p.name)}${i === v.you.slot ? "</b> (você)" : ""}${p.host ? ' <span class="badge Underdog">dono</span>' : ""}</span>
-    <span style="color:var(--dim);">${!p.connected ? "⚠️ offline" : withProgress ? (p.ready ? "pronto ✅" : `elenco ${p.picks}/5`) : "conectado"}</span>
+    <span style="color:var(--dim);">${!p.connected ? ico("warning") + " offline" : withProgress ? (p.ready ? ico("check") + " pronto" : `elenco ${p.picks}/5`) : "conectado"}</span>
   </div>`).join("")}</div>`;
 
 function lobbyHTML(v) {
@@ -155,10 +156,10 @@ function lobbyHTML(v) {
       <div style="color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:1.2px;">Código da sala</div>
       <div class="mono" style="font-size:34px; letter-spacing:6px; margin:6px 0;">${esc(v.code)}</div>
       <p style="color:var(--dim); font-size:13px;">${regra}</p>
-      <button class="secondary" id="cup-copy" type="button" data-link="${esc(link)}">📋 Copiar link</button>
+      <button class="secondary" id="cup-copy" type="button" data-link="${esc(link)}">${ico("copy")} Copiar link</button>
     </div>
     <div class="stage-label">Jogadores (${n}/${v.max_players})</div>${playersHTML(v, false)}
-    ${host ? `<button class="primary" id="cup-start" type="button" ${n < v.min_players ? "disabled" : ""}>🏁 Iniciar ${T.baixo}</button>
+    ${host ? `<button class="primary" id="cup-start" type="button" ${n < v.min_players ? "disabled" : ""}>${ico("flag")} Iniciar ${T.baixo}</button>
       ${n < v.min_players ? `<p style="color:var(--dim); font-size:12px;">Precisa de pelo menos ${v.min_players} jogadores.</p>` : ""}`
       : `<p style="color:var(--dim); font-size:13px;">Aguardando o dono iniciar…</p>`}${leaveBtn()}`;
 }
@@ -168,15 +169,15 @@ function draftHTML(v) {
   const slots = draftSlotsHTML(y.squad);
   const waiting = v.players.some((p) => !p.ready);
   const force = y.canControl && waiting
-    ? `<button class="secondary" id="cup-force" type="button">⏩ Completar automaticamente quem faltar</button>
+    ? `<button class="secondary" id="cup-force" type="button">${ico("skip")} Completar automaticamente quem faltar</button>
        <p style="color:var(--dim); font-size:12px;">${y.host ? "Você é o dono." : "O dono está offline: você pode seguir sem ele."} Jogadores incompletos recebem elenco automático e estilo Tático.</p>` : "";
-  const undo = y.canUndo ? `<button class="secondary" id="cup-undo" type="button" style="margin:8px 0 0;">↩ Desfazer última escolha</button>` : "";
+  const undo = y.canUndo ? `<button class="secondary" id="cup-undo" type="button" style="margin:8px 0 0;">${ico("undo")} Desfazer última escolha</button>` : "";
   const jogadores = `<div class="stage-label">Jogadores</div>${playersHTML(v, true)}`;
   if (!y.draftDone) {
     const n = y.refreshesLeft;
     return `<div class="draft-layout"><aside class="draft-side"><div class="slots draft-slots">${slots}</div>${undo}${jogadores}</aside>
       <div class="draft-main"><div class="progress">Escolha ${filled + 1} de 5</div>
-      <button class="rollbtn primary" id="cup-refresh" type="button" ${n <= 0 ? "disabled" : ""}>${n <= 0 ? "Sem atualizações — escolha um jogador" : `🎲 Atualizar Lineups (${n} restante${n > 1 ? "s" : ""})`}</button>
+      <button class="rollbtn primary" id="cup-refresh" type="button" ${n <= 0 ? "disabled" : ""}>${n <= 0 ? "Sem atualizações — escolha um jogador" : `${ico("dice")} Atualizar Lineups (${n} restante${n > 1 ? "s" : ""})`}</button>
       <div id="cup-offers">${offersHTML(y.offers.map(lineupById).filter(Boolean), y.squad)}</div>${force}${leaveBtn()}</div></div>`;
   }
   if (!y.style) {
@@ -248,7 +249,7 @@ function runningHTML(v) {
     <div class="cr-stand"><div class="stage-label">Classificação</div>${standingsHTML(v)}</div></div>
     ${ctrl ? (v.you.host ? "" : '<p style="color:var(--dim); font-size:12px;">O dono está offline: você pode avançar.</p>')
       : `<p style="color:var(--dim); font-size:13px;">O dono avança as etapas. Aguardando…</p>`}
-    <div class="action-bar">${ctrl ? `<button class="primary" id="cup-advance" type="button">Próxima etapa ▶</button>` : ""}${leaveBtn()}</div>`;
+    <div class="action-bar">${ctrl ? `<button class="primary" id="cup-advance" type="button">Próxima etapa ${ico("arrow")}</button>` : ""}${leaveBtn()}</div>`;
 }
 
 /* Tudo o que o resultado e o compartilhamento precisam sobre o jogador. */
@@ -277,14 +278,14 @@ function doneHTML(v) {
   const { r, me, journey, lost, cleanPlayoffs, champion } = summaryOf(v);
   const hero = heroOutcome({ perfeito: !!me.perfeito, champion, cleanPlayoffs, outAt: outAtOf(me.status), wins: me.wins, losses: me.losses, lost });
   const mvp = r.mvp ? `<div class="stage-label">MVP do campeonato</div><div class="card row"><b>${esc(r.mvp.nick)}</b><span class="mono">${r.mvp.kills}/${r.mvp.deaths} · ${esc(r.mvp.team)}</span></div>` : "";
-  return `<div class="cup-done"><section class="result-hero ${hero.cls}"><h2>${esc(hero.title)}</h2><p>${esc(hero.sub)}</p></section>
+  return `<div class="cup-done"><section class="result-hero ${hero.cls}"><h2>${hero.icon ? ico(hero.icon) : ""}${esc(hero.title)}</h2><p>${esc(hero.sub)}</p></section>
     <div class="cd-journey">${journeyHTML(journey)}</div>
     <div class="cd-champion"><div class="stage-label">Campeão</div><div class="card row"><b>${esc(r.champion.name)}</b><span style="color:var(--dim);">força ${r.champion.forca}</span></div></div>
     <div class="cd-humans"><div class="stage-label">Jogadores humanos</div>
     ${r.humans.map((h) => `<div class="card" style="padding:8px 12px;"><div class="row"><b>${esc(h.name)}${h.slot === v.you.slot ? " (você)" : ""}</b><span style="color:var(--dim); font-size:12px;">${h.wins}-${h.losses} · ${esc(STATUS[h.status] ?? "")}</span></div>
       <div style="color:var(--dim); font-size:12px;">${ROLES.map((ro) => `${ro}: ${esc(h.squad[ro])}`).join(" · ")}</div></div>`).join("")}</div>
     <div class="cd-mvp">${mvp}</div><div class="cd-stand"><div class="stage-label">Classificação final</div>${standingsHTML(v)}</div></div>
-    <div class="action-bar"><button class="primary" id="cup-share" type="button">📤 Compartilhar</button>${leaveBtn()}</div>`;
+    <div class="action-bar"><button class="primary" id="cup-share" type="button">${ico("share")} Compartilhar</button>${leaveBtn()}</div>`;
 }
 
 function bind() {
@@ -304,7 +305,7 @@ function bind() {
   $("cup-confirm")?.addEventListener("click", (e) => { const b = e.currentTarget; b.disabled = true; if (!send({ t: "style", style: pendingStyle })) b.disabled = false; });
   $("cup-copy")?.addEventListener("click", async (e) => {
     const b = e.currentTarget;
-    try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "✅ Link copiado!"; } catch { b.textContent = b.dataset.link; }
+    try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Link copiado!"; } catch { b.textContent = b.dataset.link; }
   });
   bindAuction();
 }
