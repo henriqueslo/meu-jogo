@@ -67,3 +67,7 @@ Substituiu o antigo duelo 1×1 como segundo modo do bloco Multiplayer (cartão �
 **Depois do leilão:** escolha de estilo (mesma tela de hoje), campeonato simulado completado com times históricos até 16 (reaproveita a lógica do campeonato) e resultado com herói, jornada e compartilhar (texto próprio de leilão).
 
 **Servidor autoritativo:** o cliente só envia intenções (lance, passar); o servidor valida saldo, reserva, papel e prazo. Saldo e preço nunca vêm do cliente.
+
+## Ofertas do draft no campeonato
+
+Cada jogador tem o SEU sorteio de ofertas (seed derivada da seed da sala + a vaga dele), então os elencos não saem iguais. O desafio diário continua com a mesma seed para todos (é a graça dele). Salas guardadas antes desta regra (sem o campo `porJogador`) mantêm o sorteio único até acabarem.
