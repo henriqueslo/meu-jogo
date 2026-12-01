@@ -28,7 +28,8 @@
 }
 
 /* ---------- base ---------- */
-html{-webkit-text-size-adjust:100%; scroll-behavior:smooth;}
+html{-webkit-text-size-adjust:100%;}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth;}}      /* rolagem suave só para quem não pediu menos movimento */
 body{font-family:var(--font-ui); font-weight:400; line-height:1.55; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; letter-spacing:0;}
 h1,h2,h3,button,.stage-label,.badge,.home-label,.invite-label,.progress,.campaign-title,.strength-title,.j-stage,.role-pill,.vs,.tag-sug,
 .phase-kicker,.phase-title,.phase-sub,.mine-tag,.score,.campaign-record,.strength-num,.apoio-banner,.pix-label,.apoio-btn,.page-title,.auction-count,.bid-label,
@@ -87,7 +88,10 @@ main{padding-top:16px;}
 .stage-label{font-size:13px; letter-spacing:2.2px;}
 .stage-label::after{height:2px; width:36px; border-radius:2px;}
 
-/* ---------- botões ---------- */
+/* ---------- botões ----------
+ * Regra de ouro do hover: NADA que o ponteiro está tocando pode se afastar dele. Um "subir 1 px" no hover faz o botão sair de debaixo do
+ * ponteiro parado na borda de baixo, o hover acaba, o botão desce, o hover volta... e o botão fica tremendo. Por isso o hover só CRESCE
+ * (escala leve) e muda a sombra; nunca desloca. */
 .rollbtn,.primary,.secondary,.apoio-btn{
   border-radius:var(--r-md); min-height:50px; padding:12px 22px; font-size:15px; letter-spacing:.9px; line-height:1.15;
   clip-path:none; border:0; gap:0;
@@ -102,8 +106,8 @@ main{padding-top:16px;}
 }
 .apoio-btn-sec{border:0;}
 @media (hover:hover){
-  .primary:hover:not(:disabled),.apoio-btn:hover:not(:disabled){transform:translateY(-1px); filter:none; box-shadow:0 1px 0 rgba(255,255,255,.45) inset, var(--glow);}
-  .secondary:hover:not(:disabled),.apoio-btn-sec:hover:not(:disabled){transform:translateY(-1px); filter:none; background:var(--panel); box-shadow:inset 0 0 0 1.5px var(--ct), var(--sh-2);}
+  .primary:hover:not(:disabled),.apoio-btn:hover:not(:disabled){transform:scale(1.015); filter:none; box-shadow:0 1px 0 rgba(255,255,255,.45) inset, var(--glow);}
+  .secondary:hover:not(:disabled),.apoio-btn-sec:hover:not(:disabled){transform:scale(1.01); filter:none; background:var(--panel); box-shadow:inset 0 0 0 1.5px var(--ct), var(--sh-2);}
 }
 .primary:active:not(:disabled),.secondary:active:not(:disabled),.rollbtn:active:not(:disabled),.apoio-btn:active:not(:disabled){
   transform:translateY(0) scale(.985); filter:none; transition-duration:.05s;
@@ -119,10 +123,10 @@ button .ico{margin-right:.55em;}
 /* chips de jogador do draft e opções de estilo */
 .player-chip{border:0; padding:9px 13px; box-shadow:inset 0 0 0 1.5px var(--line), var(--sh-1);
   transition:transform var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease), background-color var(--dur-2);}
-@media (hover:hover){.player-chip:hover{background:var(--panel); box-shadow:inset 0 0 0 1.5px var(--t), var(--sh-2);}}
+@media (hover:hover){.player-chip:hover{transform:none; background:var(--panel); box-shadow:inset 0 0 0 1.5px var(--t), var(--sh-2);}}
 .player-chip b{font-size:15px;}
 .style-opt{transition:transform var(--dur-1) var(--ease), box-shadow var(--dur-2) var(--ease);}
-@media (hover:hover){.style-opt:hover{transform:translateY(-1px); box-shadow:inset 0 0 0 1.5px var(--ct), var(--sh-2);}}
+@media (hover:hover){.style-opt:hover{box-shadow:inset 0 0 0 1.5px var(--ct), var(--sh-2);}}
 .style-opt.sel{box-shadow:inset 0 0 0 2px var(--t), 0 6px 18px color-mix(in srgb, var(--t) 22%, transparent);}
 
 /* texto de botões e títulos: nunca partir palavra no meio; se precisar quebrar, quebra equilibrado */
@@ -150,7 +154,7 @@ input::placeholder{color:var(--dim); opacity:.85; font-weight:400;}
 .mode-quick{--accent:var(--t); border-top-color:var(--t);} .mode-daily{--accent:var(--ct); border-top-color:var(--ct);}
 .mode-cup{--accent:var(--gold); border-top-color:var(--gold);} .mode-auction{--accent:var(--t); border-top-color:var(--t);}
 .mode-join{--accent:var(--ct); border-top-color:var(--ct);}
-@media (hover:hover){.mode-card:hover{transform:translateY(-2px); box-shadow:var(--sh-2);}}
+@media (hover:hover){.mode-card:hover{box-shadow:var(--sh-2);}}
 .mode-card h3{display:flex; align-items:center; gap:.55em; font-size:18px; letter-spacing:.5px; overflow-wrap:normal; word-break:normal; min-width:0;}
 .mode-card h3 .ico{width:1.7em; height:1.7em; margin:0; padding:.32em; border-radius:10px; color:var(--accent);
   background:color-mix(in srgb, var(--accent) 16%, transparent);}

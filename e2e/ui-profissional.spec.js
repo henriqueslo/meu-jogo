@@ -101,13 +101,26 @@ for (const tema of TEMAS) {
       expect(depois.sombra, "a sombra muda no hover (feedback além do brilho)").not.toBe(antes.sombra);
     });
 
+    test("hover nunca afasta o botão do ponteiro: com o mouse parado na borda de baixo o botão não treme", async ({ page }) => {
+      const g = new GamePage(page); await g.open();
+      for (const id of ["btn-begin"]) {
+        const r = await page.locator("#" + id).boundingBox();
+        await page.mouse.move(r.x + r.width / 2, r.y + r.height - 0.5);                  // ponteiro na última linha de pixels do botão
+        const topos = await page.evaluate((i) => new Promise((res) => { const out = []; let n = 0; const f = () => { out.push(document.getElementById(i).getBoundingClientRect().top.toFixed(2)); if (++n < 40) requestAnimationFrame(f); else res(out); }; requestAnimationFrame(f); }), id);
+        expect(new Set(topos.slice(10)).size, "posição do botão oscila: " + topos.slice(10, 16).join(" ")).toBe(1);
+        const antes = r, depois = await page.locator("#" + id).boundingBox();
+        expect(depois.y, "no hover o botão só cresce, nunca sobe/desce").toBeLessThanOrEqual(antes.y + 0.01);
+        expect(depois.y + depois.height).toBeGreaterThanOrEqual(antes.y + antes.height - 0.01);
+      }
+    });
+
     test("links do texto: sublinhado grosso e afastado, que muda de cor ao passar o mouse; contraste AA", async ({ page }) => {
       await page.goto("/funcoes");
       const l = page.locator("main a").first();
       const e = await l.evaluate((a) => { const c = getComputedStyle(a); return { linha: c.textDecorationLine, grossura: parseFloat(c.textDecorationThickness), offset: parseFloat(c.textUnderlineOffset), cor: c.color }; });
       expect(e.linha).toContain("underline"); expect(e.grossura).toBeGreaterThanOrEqual(1.5); expect(e.offset).toBeGreaterThanOrEqual(2);
       await l.hover();
-      expect(await l.evaluate((a) => getComputedStyle(a).color)).not.toBe(e.cor);
+      await expect(l).not.toHaveCSS("color", e.cor);                                       // com nova tentativa: o estilo de hover leva um instante para valer
     });
 
     test("texto corrido das páginas: ≥ 16 px, entrelinha ≥ 1,5 e linha com no máximo ~75 caracteres", async ({ page }) => {
