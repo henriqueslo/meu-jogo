@@ -43,3 +43,19 @@ test("STYLE_INFO: um registro por estilo; Tático é o mais previsível e Rush o
   assert.ok(STYLE_INFO.tatico.variance < STYLE_INFO.aim.variance && STYLE_INFO.aim.variance < STYLE_INFO.rush.variance);
   assert.ok(STYLE_INFO.tatico.bias < STYLE_INFO.aim.bias && STYLE_INFO.aim.bias < STYLE_INFO.rush.bias);
 });
+
+/* ---------------- equilíbrio: nenhum estilo domina ---------------- */
+test("equilíbrio dos estilos: contra um campo de estilos sorteados, nenhum passa do outro por mais de 7 pontos com times iguais", async () => {
+  const { simulateMatch, mulberry32 } = await import("../site/js/engine.js");
+  const rand = mulberry32(2026), N = 4000, estilos = ["tatico", "aim", "rush"], taxa = {};
+  for (const est of estilos) {
+    let w = 0;
+    for (let i = 0; i < N; i++) {
+      const opp = estilos[Math.floor(rand() * 3)], m = simulateMatch(rand, { forca: 82, estilo: est }, { forca: 82, estilo: opp }, 3);
+      if (m.winsA > m.winsB) w++;
+    }
+    taxa[est] = (100 * w) / N;
+  }
+  const v = Object.values(taxa);
+  assert.ok(Math.max(...v) - Math.min(...v) <= 7, `estilos desequilibrados: ${JSON.stringify(taxa)}`);
+});

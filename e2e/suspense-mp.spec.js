@@ -15,6 +15,7 @@ test("entrar com a sala em andamento mostra o resultado direto, sem rever a tran
 
 test("etapa nova: transmissão ao vivo com campanha e classificação cobertas; pular libera", async ({ page }) => {
   const sala = await abrirSala(page, { view: campeonato({ script: ["V"] }) });
+  await expect(card(page)).toBeVisible();                    // o 1º estado já chegou: o que vier depois é etapa NOVA
   await sala.enviar(campeonato({ script: ["V", "V"], wins: 2 }));
   await expect(card(page)).toHaveClass(/live/);
   await expect(card(page).locator(".score").first()).toHaveText("0");
@@ -28,6 +29,7 @@ test("etapa nova: transmissão ao vivo com campanha e classificação cobertas; 
 
 test("final: o resultado do campeonato só aparece depois da partida ('Ver o resultado')", async ({ page }) => {
   const sala = await abrirSala(page, { view: campeonato({ script: ["V", "V", "V", "qf:V", "sf:V"], wins: 3 }) });
+  await expect(card(page)).toBeVisible();                    // o 1º estado já chegou: o que vier depois é etapa NOVA
   await sala.enviar(campeonato({ phase: "done", script: ["V", "V", "V", "qf:V", "sf:V", "final:V"], status: "champion", wins: 3 }));
   await expect(card(page)).toHaveClass(/live/);
   await expect(page.locator(".result-hero")).toHaveCount(0);

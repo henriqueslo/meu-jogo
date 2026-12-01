@@ -240,9 +240,9 @@ export function verifyDraft(seed, draft) {
  *   bias     × 2% = vantagem por round contra quem tem estilo "menos agressivo";
  *   variance = amplitude extra do acaso nos rounds (mais zebras para os dois lados). */
 export const STYLE_INFO = {
-  rush:   { bias: 1,   variance: 0.09 },
+  rush:   { bias: 0.4, variance: 0.09 },
   tatico: { bias: 0,   variance: 0.0 },
-  aim:    { bias: 0.5, variance: 0.04 },
+  aim:    { bias: 0.2, variance: 0.04 },
 };
 const styleBias = (s) => STYLE_INFO[s]?.bias ?? 0;
 const styleVariance = (s) => STYLE_INFO[s]?.variance ?? 0.03;

@@ -188,3 +188,10 @@ No celular de verdade (320 a 414 px) a primeira versão da Fase E tinha texto qu
 ### Fase E · regra do hover (descoberta pelo CI no Linux)
 
 O CI (Linux, fonte do sistema mais larga) travou um teste: o botão "Próxima rodada" nunca ficava "estável". Causa real, que também afetaria quem usa mouse: o hover levantava o botão 1 px (`translateY(-1px)`); com o ponteiro parado na borda de baixo, o botão subia, saía de debaixo do ponteiro, o hover acabava, o botão descia e o ciclo recomeçava (o botão tremia). Regra nova: **nada que o ponteiro toca pode se afastar dele**. O hover só cresce (`scale`) e muda a sombra; nunca desloca. Teste de regressão: `ui-profissional.spec.js › hover nunca afasta o botão do ponteiro` (ponteiro na última linha de pixels do botão; a posição não pode oscilar). O teste da altura da home deixou de depender da fonte do Windows (limite 1300 px). A suíte passou também com a fonte Verdana no lugar da `system-ui` para simular o Linux.
+
+## Jogabilidade (suspense, atualizações, textos, ratings)
+
+- **Suspense**: a partida do jogador é transmitida "ao vivo" (placar round a round, desacelera na reta final, até 4,5 s no Bo1 / 9,5 s no Bo3 / 13,5 s no Bo5, com "Pular"). Campanha, outros jogos e classificação ficam cobertos até o fim, sem mudar a altura da página. Com "reduzir movimento" o resultado aparece na hora. Quem entra numa sala em andamento não revê a transmissão. Roteiro puro e testado em `site/js/suspense.js`.
+- **Atualizações**: 3 no jogo inteiro (não por vaga); desfazer não devolve.
+- **Compartilhar**: um texto por modo (`site/js/share-text.js`): rápido, diário (dia + posição), campeonato e leilão (resumo da sala com a posição dos amigos).
+- **Ratings e motor**: ver `docs/RATINGS.md`.
