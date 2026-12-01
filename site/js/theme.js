@@ -1,10 +1,11 @@
-/* Botão de tema (☀️ / 🌙). O tema em si é aplicado antes da página aparecer por theme-init.js; aqui só o botão. */
+/* Botão de tema (sol / lua). O tema em si é aplicado antes da página aparecer por theme-init.js; aqui só o botão. */
+import { ico } from "./icons.js";
 const KEY = "ml_theme";
 const atual = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
 
 function mostrar(btn, t) {
   const claro = t === "light";
-  btn.textContent = claro ? "🌙" : "☀️";
+  btn.innerHTML = ico(claro ? "moon" : "sun");
   btn.setAttribute("aria-pressed", String(claro));
   btn.setAttribute("aria-label", claro ? "Mudar para o modo escuro" : "Mudar para o modo claro");
 }

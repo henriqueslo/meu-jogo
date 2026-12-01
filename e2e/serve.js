@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../site/", import.meta.url));
 const PORT = Number(process.env.PORT ?? 4173);
-const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml" };
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml" };
 
 const headers = await readFile(join(ROOT, "_headers"), "utf8");
 const csp = headers.split("\n").find((l) => l.includes("Content-Security-Policy:"))?.replace(/^\s*Content-Security-Policy:\s*/, "").trim();

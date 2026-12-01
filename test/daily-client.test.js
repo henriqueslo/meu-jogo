@@ -79,3 +79,12 @@ test("submitEntry avisa quando a posição passou do teto do ranking (capped) e 
   globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ rank: 7, entry: {} }) });
   assert.equal((await submitEntry({ teamName: "T", style: "rush", draft: [] })).capped, false);
 });
+
+test("topFiveHTML: com menos de 5 no ranking completa com 'vaga aberta' (a lista tem sempre a mesma altura: sem salto de layout)", () => {
+  const esc = (v) => String(v);
+  const html = topFiveHTML([{ rank: 1, team_name: "A", tier: 3, wins: 3, losses: 0 }, { rank: 2, team_name: "B", tier: 2, wins: 3, losses: 1 }], esc);
+  assert.equal((html.match(/<li/g) || []).length, 5);
+  assert.equal((html.match(/class="vago"/g) || []).length, 3);
+  assert.match(html, /#3<\/b><span class="t5-name">Vaga aberta/); assert.match(html, /#5/);
+  assert.equal((topFiveHTML([], esc).match(/class="vago"/g) || []).length, 5);
+}); 

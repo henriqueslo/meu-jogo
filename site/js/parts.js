@@ -80,16 +80,16 @@ const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
 
 /* Uma frase sobre onde o jogador está agora. `next` = próxima fase dos playoffs, se já classificado. */
 export function campaignStatusText({ champion, eliminated, outAt, qualified, next, wins, losses }) {
-  if (champion) return "🏆 Campeão do Major!";
-  if (eliminated) return "❌ Eliminado na Primeira Fase";
-  if (outAt) return outAt === "Final" ? "🥈 Vice-campeão" : `❌ Eliminado ${outAt === "Quartas" ? "nas quartas de final" : "na semifinal"}`;
-  if (qualified) return next ? `✅ Classificado · nos playoffs: ${next}` : "✅ Classificado para os playoffs";
+  if (champion) return "Campeão do Major!";
+  if (eliminated) return "Eliminado na Primeira Fase";
+  if (outAt) return outAt === "Final" ? "Vice-campeão" : `Eliminado ${outAt === "Quartas" ? "nas quartas de final" : "na semifinal"}`;
+  if (qualified) return next ? `Classificado · nos playoffs: ${next}` : "Classificado para os playoffs";
   return `Classifica com mais ${n(3 - wins, "vitória", "vitórias")} · elimina com mais ${n(3 - losses, "derrota", "derrotas")}`;
 }
 
 export function campaignPanelHTML({ record, journey, status }) {
   const swiss = journey.filter((j) => j.phase === "swiss");
-  const track = swiss.map((j) => (j.won ? "🟩" : "🟥")).join("");
+  const track = swiss.map((j) => `<i class="sq ${j.won ? "w" : "l"}"></i>`).join("");
   const spoken = swiss.map((j) => (j.won ? "vitória" : "derrota")).join(", ");
   return `<section class="campaign" role="region" aria-label="Sua campanha">
     <div class="campaign-row"><span class="campaign-title">Sua campanha</span><span class="campaign-record mono">${esc(record)}</span></div>
@@ -124,9 +124,9 @@ export const NEXT_AFTER = { seed: "quartas de final", qf: "semifinal", sf: "gran
 /* O herói diz o que aconteceu COM QUEM e o que faltou. `lost` = último jogo perdido ({opponent, score}). */
 export function heroOutcome({ perfeito, champion, cleanPlayoffs, outAt, wins, losses, lost }) {
   const who = lost ? `${lost.opponent} (${lost.score})` : "";
-  if (perfeito) return { cls: "gold", title: "💎 MAJOR PERFEITO", sub: `Campeão sem perder um único mapa. Fase suíça ${wins}-${losses}.` };
-  if (champion) return { cls: "gold", title: "🏆 CAMPEÃO DO MAJOR", sub: `Fase suíça ${wins}-${losses}${cleanPlayoffs ? " e invicto nos playoffs" : ""}. O troféu é seu.` };
-  if (outAt === "Final") return { cls: "silver", title: "🥈 Vice-campeão", sub: `Perdeu a grande final para ${who}. Faltou um jogo para o título.` };
+  if (perfeito) return { cls: "gold", icon: "gem", title: "MAJOR PERFEITO", sub: `Campeão sem perder um único mapa. Fase suíça ${wins}-${losses}.` };
+  if (champion) return { cls: "gold", icon: "trophy", title: "CAMPEÃO DO MAJOR", sub: `Fase suíça ${wins}-${losses}${cleanPlayoffs ? " e invicto nos playoffs" : ""}. O troféu é seu.` };
+  if (outAt === "Final") return { cls: "silver", icon: "medal", title: "Vice-campeão", sub: `Perdeu a grande final para ${who}. Faltou um jogo para o título.` };
   if (outAt) return { cls: "", title: `Caiu ${outAt === "Quartas" ? "nas quartas de final" : "na semifinal"}`, sub: `Perdeu para ${who}. Chegar aos playoffs já é um bom time: tente outro estilo para ir além.` };
   const falta = wins === 2 ? "Ficou a 1 vitória dos playoffs." : wins === 1 ? "Faltaram 2 vitórias para os playoffs." : "Nenhuma vitória na fase suíça desta vez. Tente outro estilo ou outro time.";
   return { cls: "", title: "Eliminado na Primeira Fase", sub: `${wins}-${losses} no suíço. ${falta}${wins > 0 ? " Que tal tentar outro estilo?" : ""}` };

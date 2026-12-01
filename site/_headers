@@ -11,5 +11,7 @@
   Cache-Control: public, max-age=300, must-revalidate
 /css/*
   Cache-Control: public, max-age=300, must-revalidate
+/icons.svg
+  Cache-Control: public, max-age=300, must-revalidate
 /fonts/*
   Cache-Control: public, max-age=2592000

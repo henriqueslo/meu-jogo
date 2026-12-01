@@ -11,7 +11,7 @@ const browser = {
   Promise: "readonly", structuredClone: "readonly", queueMicrotask: "readonly", Uint32Array: "readonly", Uint8Array: "readonly",
   HTMLElement: "readonly", Event: "readonly", CustomEvent: "readonly", getComputedStyle: "readonly", alert: "readonly", confirm: "readonly",
   innerWidth: "readonly", innerHeight: "readonly", File: "readonly", URLSearchParams: "readonly", HTMLCanvasElement: "readonly", DOMParser: "readonly",
-  OffscreenCanvas: "readonly", PerformanceObserver: "readonly", ClipboardItem: "readonly", ResizeObserver: "readonly", IntersectionObserver: "readonly", MutationObserver: "readonly",
+  OffscreenCanvas: "readonly", PerformanceObserver: "readonly", NodeFilter: "readonly", ClipboardItem: "readonly", ResizeObserver: "readonly", IntersectionObserver: "readonly", MutationObserver: "readonly",
 };
 const workers = {
   fetch: "readonly", Request: "readonly", Response: "readonly", Headers: "readonly", URL: "readonly", crypto: "readonly", console: "readonly",

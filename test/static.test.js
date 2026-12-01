@@ -29,7 +29,7 @@ test("toda página usa as fontes locais", () => {
 test("fonts.css: todos os arquivos existem, são woff2 válidos e leves", () => {
   const css = read("css/fonts.css");
   const files = [...css.matchAll(/url\(\/fonts\/([^)]+)\)/g)].map((m) => m[1]);
-  assert.ok(files.length >= 8);
+  assert.ok(files.length >= 6);                                  // Rajdhani 600 e 700 (latin e latin-ext) + JetBrains Mono; o peso 500 saiu (o texto corrido é do sistema)
   let total = 0;
   for (const f of new Set(files)) {
     const path = join(SITE, "fonts", f);
@@ -37,7 +37,9 @@ test("fonts.css: todos os arquivos existem, são woff2 válidos e leves", () => 
     assert.equal(readFileSync(path).subarray(0, 4).toString("latin1"), "wOF2", f + " não é woff2");
     total += statSync(path).size;
   }
-  assert.ok(total < 300 * 1024, "fontes pesadas demais: " + total);
+  assert.ok(total < 200 * 1024, "fontes pesadas demais: " + total);
+  assert.ok(!/rajdhani-500/.test(css), "o peso 500 não é mais usado");
+  assert.match(css, /'Rajdhani Fallback'[^}]*size-adjust/, "fonte de reserva com as métricas da Rajdhani (sem salto de layout)");
   for (const fam of ["Rajdhani", "JetBrains Mono"]) assert.ok(css.includes(`'${fam}'`), fam);
   assert.ok(existsSync(join(SITE, "fonts/LICENSES.txt")) && /Open Font License/.test(read("fonts/LICENSES.txt")));
 });

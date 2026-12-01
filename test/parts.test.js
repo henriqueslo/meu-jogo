@@ -36,13 +36,13 @@ test("cupJourney: mapas na perspectiva do jogador quando ele é o lado B", () =>
 
 test("campaignStatusText: mesmas frases do jogo solo", () => {
   const base = { champion: false, eliminated: false, outAt: null, qualified: false, next: null, wins: 1, losses: 0 };
-  assert.equal(campaignStatusText({ ...base, champion: true }), "🏆 Campeão do Major!");
-  assert.equal(campaignStatusText({ ...base, eliminated: true }), "❌ Eliminado na Primeira Fase");
-  assert.equal(campaignStatusText({ ...base, outAt: "Final" }), "🥈 Vice-campeão");
-  assert.equal(campaignStatusText({ ...base, outAt: "Quartas" }), "❌ Eliminado nas quartas de final");
-  assert.equal(campaignStatusText({ ...base, outAt: "Semifinal" }), "❌ Eliminado na semifinal");
-  assert.equal(campaignStatusText({ ...base, qualified: true, next: "semifinal" }), "✅ Classificado · nos playoffs: semifinal");
-  assert.equal(campaignStatusText({ ...base, qualified: true }), "✅ Classificado para os playoffs");
+  assert.equal(campaignStatusText({ ...base, champion: true }), "Campeão do Major!");
+  assert.equal(campaignStatusText({ ...base, eliminated: true }), "Eliminado na Primeira Fase");
+  assert.equal(campaignStatusText({ ...base, outAt: "Final" }), "Vice-campeão");
+  assert.equal(campaignStatusText({ ...base, outAt: "Quartas" }), "Eliminado nas quartas de final");
+  assert.equal(campaignStatusText({ ...base, outAt: "Semifinal" }), "Eliminado na semifinal");
+  assert.equal(campaignStatusText({ ...base, qualified: true, next: "semifinal" }), "Classificado · nos playoffs: semifinal");
+  assert.equal(campaignStatusText({ ...base, qualified: true }), "Classificado para os playoffs");
   assert.equal(campaignStatusText(base), "Classifica com mais 2 vitórias · elimina com mais 3 derrotas");
   assert.equal(campaignStatusText({ ...base, wins: 2, losses: 2 }), "Classifica com mais 1 vitória · elimina com mais 1 derrota");
 });
