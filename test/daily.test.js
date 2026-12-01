@@ -10,8 +10,8 @@ const DAY = dayOf(NOW);
 const SEED = await seedForDay(DAY, env);                       // a seed do dia é calculada com HMAC (assíncrono)
 const uuid = () => crypto.randomUUID();
 
-/* Joga um draft honesto como o cliente faria, usando `refreshPlan` atualizações por vaga. */
-function honestDraft(seed, refreshPlan = [0, 1, 2, 3, 0]) {
+/* Joga um draft honesto como o cliente faria, usando `refreshPlan` atualizações por vaga (a soma não pode passar de 3). */
+function honestDraft(seed, refreshPlan = [0, 1, 2, 0, 0]) {                  // 3 atualizações no jogo inteiro
   const { draftRand } = createStreams(seed);
   const taken = { roles: new Set(), nicks: new Set() };
   const draft = [];
@@ -161,4 +161,13 @@ test("erros e envios continuam sem cache; o ranking continua com 30 s", async ()
   assert.equal(bad.headers.get("cache-control"), "no-store");
   const sub = await post(entry(), memoryStore());
   assert.equal(sub.headers.get("cache-control"), "no-store");
+});
+
+test("POST do desafio: mais de 3 atualizações NO TOTAL é recusado (422), mesmo com no máximo 3 por vaga", async () => {
+  const s = memoryStore();
+  const demais = honestDraft(SEED, [2, 2, 0, 0, 0]);                                  // 4 no total
+  assert.equal((await post(entry({ draft: demais }), s)).status, 422);
+  assert.equal(s.rows.length, 0);
+  const ok = honestDraft(SEED, [3, 0, 0, 0, 0]);                                      // 3 numa vaga só
+  assert.equal((await post(entry({ draft: ok }), s)).status, 201);
 });

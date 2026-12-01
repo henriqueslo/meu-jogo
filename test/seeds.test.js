@@ -23,7 +23,7 @@ test("sementes dos testes de interface ainda levam aos desfechos prometidos", ()
   s = outcome(SEEDS.perfeito);            assert.ok(s.perfeito, "perfeito");
 });
 
-test("retry: mesmo time (seed 2), novo torneio (seed 1) => desfecho diferente (eliminado)", () => {
+test("retry: mesmo time (seed 2), novo torneio (seed 30) => desfecho diferente (eliminado)", () => {
   const [primeira, segunda] = SEEDS.retry;
   const d = new Draft(primeira);
   while (!d.done) {

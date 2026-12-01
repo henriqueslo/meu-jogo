@@ -18,6 +18,8 @@ import { moderateName, NAME_BLOCKED_MESSAGE } from "./moderation.js";
 import { openCup, openAuction, createCup, createAuction, closeCup, podeIrParaHome } from "./cup.js";
 import { adoptActive, inRoomFlag, roomExists, resolveRoomKind, validCode, normalizeCode } from "./net.js";
 import { loadActive, clearActive, kindLabel } from "./session.js";
+import { soloShare, dailyShare } from "./share-text.js";
+import { matchCardHTML, spoilHTML, playLive, revelaCapas, reduzido } from "./suspense.js";
 
 const DEFAULT_STYLE = "tatico";           // já vem selecionado: o jogador só decide se quiser mudar
 const $ = (id) => document.getElementById(id);
@@ -55,7 +57,7 @@ function showOffers() {
   const btn = $("btn-roll"), hint = $("refresh-hint"), n = state.draft.refreshesLeft;
   btn.disabled = n <= 0;
   btn.innerHTML = n <= 0 ? "Sem atualizações — escolha um jogador" : `${ico("dice")} Atualizar Lineups (${n} restante${n > 1 ? "s" : ""})`;
-  hint.textContent = n <= 0 ? "Você usou as 3 atualizações desta vaga. Escolha um dos jogadores acima pra seguir." : "";
+  hint.textContent = n <= 0 ? "Você usou as 3 atualizações do jogo. Escolha um dos jogadores acima pra seguir." : "As atualizações valem para o jogo inteiro, não para cada vaga.";
 }
 
 $("btn-roll").addEventListener("click", () => {
@@ -184,6 +186,7 @@ $("btn-start").addEventListener("click", () => {
 
 /* Para quem já conhece o jogo: simula tudo que falta e vai direto ao resultado (a campanha continua registrada). */
 $("btn-skip").addEventListener("click", () => {
+  cancelLive();
   while (advanceTournament()) { /* avança até o fim */ }
   renderResults();
 });
@@ -226,38 +229,29 @@ function campaignHTML() {
 }
 
 /* A etapa: o jogo do jogador inteiro; os outros recolhidos (ou abertos, se ele nem jogou). */
-function roundHTML(results) {
+function roundHTML(results, live = false) {
   const isMine = (r) => r.a.isUser || r.b.isUser;
   const mine = results.filter(isMine), others = results.filter((r) => !isMine(r));
   const row = ({ a, b, res }) => `<li><span class="${res.winner === a ? "w" : ""}">${esc(a.nome)}</span><b class="mono">${res.winsA}×${res.winsB}</b><span class="${res.winner === b ? "w" : ""}">${esc(b.nome)}</span></li>`;
   const label = mine.length ? `Ver os outros ${others.length} ${others.length === 1 ? "jogo" : "jogos"}` : `Jogos da etapa (${others.length})`;
-  return renderRoundHTML(mine) +
-    (others.length ? `<details class="others"${mine.length ? "" : " open"}><summary>${label}</summary><ul>${others.map(row).join("")}</ul></details>` : "");
+  const outros = others.length ? `<details class="others"${mine.length ? "" : " open"}><summary>${label}</summary><ul>${others.map(row).join("")}</ul></details>` : "";
+  return renderRoundHTML(mine, live) + (live && outros ? spoilHTML(outros, "Os outros jogos aparecem quando a sua partida terminar") : outros);
 }
 
-function renderRoundHTML(results) {
+/* Partida no formato do suspense (site/js/suspense.js): vencedor "A"/"B" e mapas simples. */
+const liveMatch = ({ a, b, res, bo }) => ({
+  a: { nome: a.nome, isUser: a.isUser }, b: { nome: b.nome, isUser: b.isUser }, bo,
+  winsA: res.winsA, winsB: res.winsB, winner: res.winner === a ? "A" : "B", minha: a.isUser ? "A" : "B",
+  maps: res.maps.map((m) => ({ map: m.map, a: m.a, b: m.b, ot: m.ot || 0 })),
+});
+
+function renderRoundHTML(results, live = false) {
   const ordered = [...results].sort((x, y) => (x.a.isUser || x.b.isUser ? 0 : 1) - (y.a.isUser || y.b.isUser ? 0 : 1));
-  return ordered.map(({ a, b, res, bo }, i) => {
-    const mid = "match-" + ++matchId, mine = a.isUser || b.isUser;
-    return `<div class="card${mine ? " mine" : ""}" style="cursor:pointer; animation-delay:${i * 70}ms;" data-toggle="${mid}">
-      ${mine ? '<span class="mine-tag">seu time</span>' : ""}
-      <div class="row">
-        <div class="${a.isUser ? "you" : ""}" style="font-weight:700;">${esc(a.nome)}</div>
-        <div class="vs">Bo${bo}</div>
-        <div class="${b.isUser ? "you" : ""}" style="font-weight:700; text-align:right;">${esc(b.nome)}</div>
-      </div>
-      <div class="row" style="margin-top:4px;">
-        <div class="score ${res.winner === a ? "winner" : "loser"}">${res.winsA}</div>
-        <div class="vs">×</div>
-        <div class="score ${res.winner === b ? "winner" : "loser"}">${res.winsB}</div>
-      </div>
-      ${res.maps.map((m) => `<div class="maprow"><span>${esc(m.map)}${m.ot ? ` <span style="color:var(--t);">· ${m.ot > 1 ? m.ot + "x " : ""}PRORROGAÇÃO</span>` : ""}</span><span>${m.a} - ${m.b}</span></div>`).join("")}
-      <div style="text-align:center; font-size:12px; color:var(--dim); margin-top:6px;">▾ clique pra ver o K/D da partida</div>
-      <div id="${mid}-details" data-details style="display:none; margin-top:8px; border-top:1px solid var(--line); padding-top:8px;">${matchDetailsHTML(a, b, res)}</div>
-    </div>`;
+  return ordered.map((r, i) => {
+    const { a, b, res } = r, mid = "match-" + ++matchId, mine = a.isUser || b.isUser;
+    return matchCardHTML(liveMatch(r), { mine, mid, live: live && mine, delay: i * 70, details: matchDetailsHTML(a, b, res) });
   }).join("");
 }
-
 function matchDetailsHTML(a, b, res) {
   const all = [...res.matchStats.A.map((s) => ({ ...s, teamNome: a.nome })), ...res.matchStats.B.map((s) => ({ ...s, teamNome: b.nome }))]
     .sort((x, y) => y.impact - x.impact);
@@ -282,9 +276,31 @@ const STAGES = {
 };
 
 
+/* Suspense: a partida do jogador é transmitida aos poucos; o que revelaria o resultado fica coberto até o fim. */
+let liveToken = 0, liveCtl = null;
+function cancelLive() { liveToken++; liveCtl?.skip(); liveCtl = null; }
+const cobre = (html, txt) => spoilHTML(html, txt);
+
+function startLive(cont, btn, results, aoFim) {
+  const card = cont.querySelector("[data-live]");
+  if (!card) return aoFim?.();
+  const r = results.find((x) => x.a.isUser || x.b.isUser), meu = liveMatch(r), my = ++liveToken;
+  btn.disabled = true;
+  liveCtl = playLive(card, meu, { onDone: () => {
+    if (my !== liveToken) return;
+    liveCtl = null; btn.disabled = false; revelaCapas(cont);
+    const [eu, ele] = r.a.isUser ? [r.res.winsA, r.res.winsB] : [r.res.winsB, r.res.winsA];
+    const live = $("live-announce"); if (live) live.textContent = (r.res.winner.isUser ? "Vitória " : "Derrota ") + eu + " a " + ele + " contra " + (r.a.isUser ? r.b.nome : r.a.nome) + ".";
+    aoFim?.();
+  } });
+}
+
 function step() {
+  cancelLive();
   const t = state.tournament, cont = $("sim-content"), btn = $("btn-next"), skip = $("btn-skip");
   const ev = advanceTournament();
+  const live = !!ev && !reduzido() && ["swiss", "qf", "sf", "final"].includes(ev.type) && ev.results.some((x) => x.a.isUser || x.b.isUser);
+  const camp = () => (live ? cobre(campaignHTML(), "Sua campanha atualiza quando a partida terminar") : campaignHTML());
   btn.hidden = false;
   btn.onclick = step;
   if (!ev) return renderResults();
@@ -293,8 +309,8 @@ function step() {
   if (ev.type === "swiss") {
     // Sem overlay no suíço (5 rodadas): o painel de campanha diz onde o jogador está.
     cont.innerHTML = `<div class="stage-label">Primeira Fase (formato suíço) · Rodada ${ev.round}</div>
-      ${campaignHTML()}${roundHTML(ev.results)}
-      <p style="color:var(--dim); font-size:13px;">Classificados até agora: ${t.qualified.length}/8 · Eliminados: ${t.eliminated.length}/8</p>`;
+      ${camp()}${roundHTML(ev.results, live)}
+      ${(p => live ? cobre(p, "") : p)(`<p style="color:var(--dim); font-size:13px;">Classificados até agora: ${t.qualified.length}/8 · Eliminados: ${t.eliminated.length}/8</p>`)}`;
     btn.textContent = t.active.length > 0 ? "Próxima rodada →" : "Ver seed dos playoffs →";
   } else if (ev.type === "seed") {
     cont.innerHTML = `<div class="stage-label">Playoffs · Chaveamento (Bo3 até a final Bo5)</div>${campaignHTML()}` +
@@ -303,11 +319,12 @@ function step() {
     playPhase("Fim da Primeira Fase", "Playoffs definidos", "Os 8 classificados vão ao mata-mata");
   } else {
     const [label, next, k, title, sub] = STAGES[ev.type];
-    cont.innerHTML = `<div class="stage-label">${label}</div>${campaignHTML()}${roundHTML(ev.results)}`;
+    cont.innerHTML = `<div class="stage-label">${label}</div>${camp()}${roundHTML(ev.results, live)}`;
     btn.textContent = next;
     if (ev.type === "final") btn.onclick = renderResults;
     playPhase(k, title, sub, ev.type === "final");     // só o mata-mata tem transição
   }
+  if (live) startLive(cont, btn, ev.results);
   window.scrollTo({ top: 0 });                         // nova etapa começa no topo; a barra de ação continua à vista
 }
 
@@ -336,14 +353,12 @@ function playPhase(kicker, title, sub, gold) {
 }
 
 /* ------------------------------ Resultado ------------------------------ */
+/* Um texto por modo (site/js/share-text.js): o desafio diário leva o dia e a posição no ranking (depois de enviar). */
 function buildShareText(s) {
-  const swiss = "🟩".repeat(s.wins) + "🟥".repeat(s.losses);
-  let abertura, desafio;
-  if (s.perfeito) { abertura = `💎🏆 FIZ O MAJOR PERFEITO com o ${s.teamName}!`; desafio = "Campeão sem perder UM único mapa. Duvido você repetir essa. 😏"; }
-  else if (s.isChampion) { abertura = `🏆 Fui CAMPEÃO DO MAJOR com o ${s.teamName}!`; desafio = "Olha onde eu cheguei — será que você consegue fazer melhor? 👀"; }
-  else if (s.wasInPlayoffs) { abertura = `🎯 Cheguei aos playoffs do Major com o ${s.teamName}.`; desafio = "Parei antes do título. Aposto que você não passa daí também. 😅"; }
-  else { abertura = `❌ Meu ${s.teamName} caiu na Primeira Fase (${s.wins}-${s.losses}).`; desafio = "Monta um time melhor que o meu, então. Duvido. 🤨"; }
-  return `${abertura}\n${desafio}\n\nPrimeira Fase: ${swiss} (${s.wins}-${s.losses})\nLineUp: ${ROLES.map((r) => state.squad[r].nick).join(", ")}\n\n🎮 Monte o seu: ${SITE_URL}`;
+  const dados = { team: s.teamName, wins: s.wins, losses: s.losses, perfeito: s.perfeito, champion: s.isChampion, playoffs: s.wasInPlayoffs, url: SITE_URL, lineup: ROLES.map((r) => ({ papel: r, nick: state.squad[r].nick })) };
+  return state.mode === "daily" && state.daily
+    ? dailyShare({ ...dados, day: state.daily.day, rank: state.dailyRank?.rank ?? null, capped: !!state.dailyRank?.capped })
+    : soloShare(dados);
 }
 
 /* ------------------------- Resultado: a história do torneio ------------------------- */
@@ -367,6 +382,7 @@ function nextStepsHTML() {
 }
 
 function renderResults() {
+  cancelLive();
   showScreen("screen-results");
   const t = state.tournament, s = summarize(t), you = t.teams.find((x) => x.isUser);
   const hero = heroFor(s, you);
@@ -487,6 +503,8 @@ function dailySection() {
     const msg = $("daily-msg");
     if (r.ok) {
       markPlayed(state.daily.day); top5Dirty = true;
+      state.dailyRank = { rank: r.rank, capped: !!r.capped };                    // a posição entra no texto de compartilhar
+      state.shareText = buildShareText(summarize(state.tournament)); $("share-box").textContent = state.shareText;
       msg.innerHTML = ico("check") + " " + (r.capped ? `Enviado! Você ficou além do #${r.rank - 1} hoje.` : `Enviado! Você está em #${r.rank} hoje.`);
       btn.remove();
     } else if (r.slug === "invalid-draft" && await renovarDesafio({ force: true })) {

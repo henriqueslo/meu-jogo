@@ -135,6 +135,7 @@ test.describe("transições de fase (com animação ligada)", () => {
         await expect(page.locator("#phase-overlay")).toBeHidden();
       }
       if (await page.locator("#screen-results.active").count()) break;
+      await page.locator("[data-skip]").click({ timeout: 1500 }).catch(() => {});      // pula a transmissão ao vivo da partida (suspense)
       await game.next.click();
     }
     expect(sawPlayoffOverlay, "o mata-mata deveria ter transição").toBe(true);

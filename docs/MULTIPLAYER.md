@@ -23,7 +23,7 @@ site/js/share.js   card de compartilhamento
 - **Cloudflare Worker** (HTTP + upgrade WebSocket) → **Durable Object por sala** (estado e ordem de eventos autoritativos; hibernação de WebSocket para custo baixo).
 - Estado da sala só no DO; **D1** para ranking/perfis; **KV** opcional para seed diária.
 - Protocolo JSON com `type` e `v` (versão), ex.: `join`, `pick`, `refresh`, `style`, `ready` → servidor emite `offers`, `phase`, `results`. Cada mensagem validada por schema (tamanho máx., tipos, allowlist de papéis/estilos).
-- O servidor **gera a seed** (CSPRNG) e envia as ofertas; o cliente só escolhe `lineupId+nick`. Contagem de atualizações (3/vaga) é imposta no servidor.
+- O servidor **gera a seed** (CSPRNG) e envia as ofertas; o cliente só escolhe `lineupId+nick`. Contagem de atualizações (3 no jogo inteiro) é imposta no servidor.
 - Reconexão: token de sessão por jogador (aleatório, httpOnly cookie ou no `join`), reenvio do estado completo ao reconectar, heartbeat ping/pong, timeout de turno com auto‑pick.
 
 ## Segurança específica do multiplayer

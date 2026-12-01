@@ -34,12 +34,12 @@ export const LINEUPS = [
  jogadores:[{nick:"ZywOo",pais:"FR",papel:"AWP",forca:97},{nick:"apEX",pais:"FR",papel:"IGL",forca:79},{nick:"dupreeh",pais:"DK",papel:"Entry",forca:83},{nick:"Magisk",pais:"DK",papel:"Rifler",forca:86},{nick:"Spinx",pais:"IL",papel:"Rifler",forca:89}]},
 {id:"navi-2024",time:"Natus Vincere",ano:2024,evento:"PGL Major Copenhagen 2024",forca:85,raridade:"Lendário",
  jogadores:[{nick:"jL",pais:"LT",papel:"Rifler",forca:88},{nick:"Aleksib",pais:"FI",papel:"IGL",forca:81},{nick:"iM",pais:"KZ",papel:"Rifler",forca:85},{nick:"b1t",pais:"UA",papel:"Entry",forca:84},{nick:"w0nderful",pais:"RU",papel:"AWP",forca:89}]},
-{id:"spirit-2024",time:"Team Spirit",ano:2024,evento:"Perfect World Shanghai 2024",forca:88,raridade:"Lendário",
- jogadores:[{nick:"donk",pais:"RU",papel:"Rifler",forca:98},{nick:"chopper",pais:"RU",papel:"IGL",forca:81},{nick:"sh1ro",pais:"RU",papel:"AWP",forca:91},{nick:"magixx",pais:"RU",papel:"Rifler",forca:85},{nick:"zont1x",pais:"RU",papel:"Entry",forca:87}]},
-{id:"vitality-2025a",time:"Team Vitality",ano:2025,evento:"BLAST Austin Major 2025",forca:88,raridade:"Lendário",
- jogadores:[{nick:"ZywOo",pais:"FR",papel:"AWP",forca:97},{nick:"apEX",pais:"FR",papel:"IGL",forca:80},{nick:"flameZ",pais:"IL",papel:"Rifler",forca:89},{nick:"mezii",pais:"GB",papel:"Support",forca:84},{nick:"ropz",pais:"EE",papel:"Entry",forca:92}]},
-{id:"vitality-2025b",time:"Team Vitality",ano:2025,evento:"StarLadder Budapest Major 2025",forca:89,raridade:"Lendário",
- jogadores:[{nick:"ZywOo",pais:"FR",papel:"AWP",forca:98},{nick:"apEX",pais:"FR",papel:"IGL",forca:81},{nick:"flameZ",pais:"IL",papel:"Rifler",forca:90},{nick:"mezii",pais:"GB",papel:"Support",forca:85},{nick:"ropz",pais:"EE",papel:"Entry",forca:93}]},
+{id:"spirit-2024",time:"Team Spirit",ano:2024,evento:"Perfect World Shanghai 2024",forca:89,raridade:"Lendário",
+ jogadores:[{nick:"donk",pais:"RU",papel:"Rifler",forca:98},{nick:"chopper",pais:"RU",papel:"IGL",forca:81},{nick:"sh1ro",pais:"RU",papel:"AWP",forca:94},{nick:"magixx",pais:"RU",papel:"Rifler",forca:85},{nick:"zont1x",pais:"RU",papel:"Entry",forca:87}]},
+{id:"vitality-2025a",time:"Team Vitality",ano:2025,evento:"BLAST Austin Major 2025",forca:89,raridade:"Lendário",
+ jogadores:[{nick:"ZywOo",pais:"FR",papel:"AWP",forca:97},{nick:"apEX",pais:"FR",papel:"IGL",forca:80},{nick:"flameZ",pais:"IL",papel:"Rifler",forca:89},{nick:"mezii",pais:"GB",papel:"Support",forca:87},{nick:"ropz",pais:"EE",papel:"Entry",forca:92}]},
+{id:"vitality-2025b",time:"Team Vitality",ano:2025,evento:"StarLadder Budapest Major 2025",forca:90,raridade:"Lendário",
+ jogadores:[{nick:"ZywOo",pais:"FR",papel:"AWP",forca:98},{nick:"apEX",pais:"FR",papel:"IGL",forca:81},{nick:"flameZ",pais:"IL",papel:"Rifler",forca:90},{nick:"mezii",pais:"GB",papel:"Support",forca:88},{nick:"ropz",pais:"EE",papel:"Entry",forca:93}]},
 
 /* ===== vice-campeões e semifinalistas (expansão "top 5 por Major") ===== */
 {id:"nip-2013",time:"Ninjas in Pyjamas",ano:2013,evento:"DreamHack Winter 2013 (vice)",forca:85,raridade:"Lendário",
@@ -92,10 +92,10 @@ export const LINEUPS = [
  jogadores:[{nick:"Aleksib",pais:"FI",papel:"IGL",forca:78},{nick:"Snappi",pais:"DK",papel:"Rifler",forca:79},{nick:"maden",pais:"NO",papel:"Rifler",forca:80},{nick:"dycha",pais:"PL",papel:"Support",forca:82},{nick:"NertZ",pais:"FI",papel:"Entry",forca:84}]},
 {id:"gamerlegion-2023",time:"GamerLegion",ano:2023,evento:"BLAST Paris Major 2023 (vice, underdog)",forca:78,raridade:"Underdog",
  jogadores:[{nick:"cadiaN",pais:"DK",papel:"IGL",forca:80},{nick:"jks",pais:"AU",papel:"Rifler",forca:83},{nick:"nexa",pais:"RS",papel:"Rifler",forca:76},{nick:"JDC",pais:"GB",papel:"Entry",forca:74},{nick:"Tauson",pais:"DK",papel:"AWP",forca:78}]},
-{id:"falcons-2026",time:"Team Falcons",ano:2026,evento:"IEM Cologne Major 2026",forca:88,raridade:"Lendário",
- jogadores:[{nick:"NiKo",pais:"BA",papel:"Rifler",forca:93},{nick:"m0NESY",pais:"RU",papel:"AWP",forca:96},{nick:"karrigan",pais:"DK",papel:"IGL",forca:80},{nick:"kyousuke",pais:"RU",papel:"Entry",forca:86},{nick:"TeSeS",pais:"DK",papel:"Support",forca:87}]},
+{id:"falcons-2026",time:"Team Falcons",ano:2026,evento:"IEM Cologne Major 2026",forca:87,raridade:"Lendário",
+ jogadores:[{nick:"NiKo",pais:"BA",papel:"Rifler",forca:88},{nick:"m0NESY",pais:"RU",papel:"AWP",forca:96},{nick:"karrigan",pais:"DK",papel:"IGL",forca:80},{nick:"kyousuke",pais:"RU",papel:"Entry",forca:86},{nick:"TeSeS",pais:"DK",papel:"Support",forca:87}]},
 {id:"furia-2026",time:"FURIA Esports",ano:2026,evento:"IEM Cologne Major 2026 (vice)",forca:86,raridade:"Lendário",
- jogadores:[{nick:"FalleN",pais:"BR",papel:"IGL",forca:78},{nick:"yuurih",pais:"BR",papel:"Support",forca:85},{nick:"YEKINDAR",pais:"LV",papel:"Entry",forca:86},{nick:"KSCERATO",pais:"BR",papel:"Rifler",forca:91},{nick:"molodoy",pais:"KZ",papel:"AWP",forca:88}]},
+ jogadores:[{nick:"FalleN",pais:"BR",papel:"IGL",forca:78},{nick:"yuurih",pais:"BR",papel:"Support",forca:85},{nick:"YEKINDAR",pais:"LV",papel:"Entry",forca:86},{nick:"KSCERATO",pais:"BR",papel:"Rifler",forca:91},{nick:"molodoy",pais:"KZ",papel:"AWP",forca:92}]},
 ];
 export const ROLES = ["AWP","IGL","Entry","Support","Rifler"];
 export const MAPS = ["Mirage","Inferno","Nuke","Ancient","Anubis","Dust2","Train"];

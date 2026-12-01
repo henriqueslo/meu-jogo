@@ -9,6 +9,7 @@
  */
 import { LINEUPS, ROLES, MAPS } from "./data.js";
 
+/* Atualizações de lineups no JOGO INTEIRO (não por vaga): 3 no total, em qualquer ordem. Gastar muitas cedo deixa menos para o fim. */
 export const MAX_REFRESHES = 3;
 export const STYLES = ["rush", "tatico", "aim"];
 export const TEAM_NAME_MAX = 24;
@@ -144,12 +145,20 @@ export class Draft {
   get done() { return Object.keys(this.picks).length === ROLES.length; }
   get canUndo() { return this.actions.some((a) => a.t === "pick"); }
 
-  refresh() {
+  /* `force`: só para REFAZER um estado guardado (replay); uma sala antiga, de antes da regra de 3 no jogo inteiro, pode ter mais. */
+  refresh({ force = false } = {}) {
     if (this.done) throw new GameError("draft-complete", "Seu elenco já está completo.");
-    if (this.refreshesLeft <= 0) throw new GameError("no-refresh", "Sem atualizações nesta vaga.");
-    this.refreshesLeft--;
+    if (!force && this.refreshesLeft <= 0) throw new GameError("no-refresh", "Você já usou as 3 atualizações do jogo. Escolha um dos jogadores na tela.");
+    this.refreshesLeft = Math.max(0, this.refreshesLeft - 1);
     this.offers = this._roll();
     this.actions.push({ t: "refresh" });
+  }
+
+  /* Atualizações gastas em ofertas que o undo descartou: continuam gastas (senão desfazer serviria para espiar as próximas ofertas de graça).
+   * Fica registrado nas ações para sobreviver a guardar e restaurar a sala. Não mexe nas ofertas nem no sorteio. */
+  burn(n) {
+    this.refreshesLeft = Math.max(0, this.refreshesLeft - n);
+    this.actions.push({ t: "burn", n });
   }
 
   pick(lineupId, nick) {
@@ -160,21 +169,28 @@ export class Draft {
     if (this.taken.roles.has(pl.papel) || this.taken.nicks.has(pl.nick)) throw new GameError("not-eligible", "Papel ocupado ou jogador repetido.");
     this.taken.roles.add(pl.papel); this.taken.nicks.add(pl.nick);
     this.picks[pl.papel] = { lineupId, nick: pl.nick };
-    this.refreshesLeft = MAX_REFRESHES;
     this.actions.push({ t: "pick", lineupId, nick: pl.nick });
     this.offers = this.done ? [] : this._roll();
   }
 
-  /* Desfaz a última escolha (e as atualizações feitas depois dela): volta às MESMAS ofertas de antes. */
+  /* Desfaz a última escolha: volta às MESMAS ofertas e escolhas de antes. As atualizações feitas DEPOIS dela deixam de existir nas
+   * ofertas, mas continuam gastas (burn). */
   undo() {
     const i = this.actions.map((a) => a.t).lastIndexOf("pick");
     if (i < 0) throw new GameError("nothing-to-undo", "Não há escolha para desfazer.");
-    Object.assign(this, Draft.replay(this.seed, this.actions.slice(0, i)));
+    const gastas = this.actions.slice(i + 1).reduce((s, a) => s + (a.t === "refresh" ? 1 : a.t === "burn" ? a.n : 0), 0);
+    const mantidas = this.actions.slice(0, i);
+    if (gastas > 0) mantidas.push({ t: "burn", n: gastas });
+    Object.assign(this, Draft.replay(this.seed, mantidas));
   }
 
   static replay(seed, actions) {
     const d = new Draft(seed);
-    for (const a of actions) a.t === "refresh" ? d.refresh() : d.pick(a.lineupId, a.nick);
+    for (const a of actions) {
+      if (a.t === "refresh") d.refresh({ force: true });
+      else if (a.t === "burn") d.burn(a.n);
+      else d.pick(a.lineupId, a.nick);
+    }
     return d;
   }
 }
@@ -185,7 +201,7 @@ export function actionsToLog(actions) {
   let refreshes = 0;
   for (const a of actions) {
     if (a.t === "refresh") refreshes++;
-    else { log.push({ refreshes, lineupId: a.lineupId, nick: a.nick }); refreshes = 0; }
+    else if (a.t === "pick") { log.push({ refreshes, lineupId: a.lineupId, nick: a.nick }); refreshes = 0; }     // "burn" é só contabilidade interna
   }
   return log;
 }
@@ -200,9 +216,12 @@ export function verifyDraft(seed, draft) {
   const { draftRand } = createStreams(seed);
   const taken = { roles: new Set(), nicks: new Set() };
   const picks = {};
+  let usadas = 0;
   for (const step of draft) {
     const n = step?.refreshes;
     if (!Number.isInteger(n) || n < 0 || n > MAX_REFRESHES) throw new Error("atualizações inválidas");
+    usadas += n;
+    if (usadas > MAX_REFRESHES) throw new Error("atualizações demais: o limite é de " + MAX_REFRESHES + " no jogo inteiro");
     let offers;
     for (let i = 0; i <= n; i++) offers = pickRandomLineups(draftRand, taken); // 1ª leva + n atualizações
     const lu = offers.find((l) => l.id === step.lineupId);
@@ -221,9 +240,9 @@ export function verifyDraft(seed, draft) {
  *   bias     × 2% = vantagem por round contra quem tem estilo "menos agressivo";
  *   variance = amplitude extra do acaso nos rounds (mais zebras para os dois lados). */
 export const STYLE_INFO = {
-  rush:   { bias: 1,   variance: 0.09 },
+  rush:   { bias: 0.4, variance: 0.09 },
   tatico: { bias: 0,   variance: 0.0 },
-  aim:    { bias: 0.5, variance: 0.04 },
+  aim:    { bias: 0.2, variance: 0.04 },
 };
 const styleBias = (s) => STYLE_INFO[s]?.bias ?? 0;
 const styleVariance = (s) => STYLE_INFO[s]?.variance ?? 0.03;

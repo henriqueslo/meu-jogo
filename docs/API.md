@@ -56,7 +56,7 @@ Limites: mensagem ≤ 2 KB (fecha com 4009), rajada > ~12 msgs/3 msgs·s⁻¹ (f
 |---|---|---|
 | `hello` `{name, token?}` | todos | Entra na sala (máx. 8) ou reconecta com o token → `welcome` + `state` |
 | `start` | dono (slot 0), ≥ 2 jogadores, no lobby | inicia o draft; depois disso ninguém novo entra (`cup-started`) |
-| `refresh` | jogador | Atualiza as ofertas da vaga (máx. 3 por vaga) |
+| `refresh` | jogador | Atualiza as ofertas (máx. **3 no jogo inteiro**, não por vaga; desfazer não devolve as gastas) |
 | `pick` `{lineupId, nick}` | jogador | Escolhe um jogador que **está nas ofertas** e é escalável |
 | `undo` | jogador | Desfaz a última escolha (ver “Desfazer no draft”) |
 | `style` `{style}` | jogador | `rush` \| `tatico` \| `aim` (definitivo) |

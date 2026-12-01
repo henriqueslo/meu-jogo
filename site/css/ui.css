@@ -235,3 +235,41 @@ code{border-radius:6px;}
 @media (max-width:420px){
   .action-bar > .secondary .ico{display:none;}             /* os botões lado a lado ficam sem ícone: o texto ganha a largura */
 }
+
+/* ---------- suspense: a partida "ao vivo" ---------- */
+.ao-vivo{display:inline-flex; align-items:center; gap:5px; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#fff; background:var(--t,#e0523a);}
+.ao-vivo i{width:6px; height:6px; border-radius:50%; background:#fff;}
+.live-ticker{min-height:20px; margin-top:6px; text-align:center; font-size:13px; color:var(--dim);}
+.live-foot{display:flex; justify-content:center; height:48px; box-sizing:border-box; align-items:center; margin-top:6px; font-size:12px; color:var(--dim); text-align:center;}
+.live-foot:empty{display:none;}
+.card.live .maprow.pendente{visibility:hidden;}
+.card.live [data-details]{display:none !important;}
+.spoil{position:relative;}
+.spoil .spoil-body{visibility:hidden;}
+.spoil.revelado .spoil-body{visibility:visible;}
+.spoil-cover{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:8px; text-align:center; font-size:13px; color:var(--dim); border:1px dashed var(--line); border-radius:var(--r-lg);}
+.sr-only{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;}
+@media (prefers-reduced-motion:no-preference){
+  .ao-vivo i{animation:aoVivo 1s ease-in-out infinite;}
+  .live-ticker.tick{animation:tickerIn .18s ease-out;}
+  .score.pop{animation:scorePop .45s cubic-bezier(.2,.9,.3,1.25);}
+  .maprow.revela{animation:mapReveal .35s ease-out;}
+  .spoil.revelado .spoil-body{animation:spoilIn .4s ease-out backwards; animation-delay:var(--atraso,0ms);}
+  .card.venceu{animation:venceu .6s ease-out;}
+  .card.perdeu{animation:perdeu .5s ease-out;}
+}
+@keyframes aoVivo{50%{opacity:.25;}}
+@keyframes tickerIn{from{opacity:.4; transform:scale(.96);}}
+@keyframes scorePop{40%{transform:scale(1.35);}}
+@keyframes mapReveal{from{opacity:0; transform:translateY(4px);}}
+@keyframes spoilIn{from{opacity:0; transform:translateY(6px);}}
+@keyframes venceu{40%{transform:scale(1.02);}}
+@keyframes perdeu{30%{opacity:.7;}}
+.spoil-cover:empty{display:none;}
+.live-skip{min-height:40px; padding-block:0; width:auto;}
+
+/* alturas travadas: a transmissão ao vivo e o cartão final têm exatamente a mesma altura, em qualquer fonte (Linux/Windows/celular) */
+.live-ticker{height:24px; min-height:24px; line-height:24px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-top:6px; box-sizing:border-box;}
+
+.card.live{position:relative;}
+.ao-vivo{position:absolute; top:10px; right:12px; margin:0; line-height:1.2;}
