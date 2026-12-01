@@ -1,7 +1,7 @@
 /* Campeonato multiplayer (Fase 3) — máquina de estados PURA com o contrato
  * join / apply / view / toJSON / fromJSON, então o Durable Object genérico (room-do.js) a hospeda.
  *
- *   lobby (2–8 humanos entram; dono = slot 0) --start--> draft (cada um monta o elenco; mesma seed)
+ *   lobby (2–8 humanos entram; dono = slot 0) --start--> draft (cada um monta o elenco com as SUAS ofertas)
  *   --todos prontos--> running (servidor simula; o dono avança rodada a rodada) --> done
  *
  * Autoridade total do servidor: o cliente manda intenções (refresh, pick, style, start, force,
@@ -24,15 +24,18 @@ const eligibleFirst = (d) => {                       // autopick: 1º jogador es
 };
 
 export class Cup {
-  constructor({ code, seed, started = false, running = false, steps = 0, players = [] }) {
+  /* "porJogador": cada jogador tem o SEU sorteio de ofertas (seed própria por vaga). Salas guardadas antes dessa regra não têm o campo e
+   * continuam com o sorteio único, senão as escolhas já feitas deixariam de bater com as ofertas. */
+  constructor({ code, seed, started = false, running = false, steps = 0, players = [], porJogador = false }) {
     this.code = code; this.seed = seed >>> 0; this.started = started; this.running = running; this.steps = steps;
-    this.players = players.map((p) => ({ ...p, draft: Draft.replay(this._draftSeed(), p.actions ?? []) }));
+    this.porJogador = !!porJogador;
+    this.players = players.map((p, slot) => ({ ...p, draft: Draft.replay(this._draftSeed(slot), p.actions ?? []) }));
     this.run = null;
     if (this.running) this.run = buildRun(this._humans(), this._runSeed(), this.steps);
   }
-  static create(code, seed) { return new Cup({ code, seed }); }
+  static create(code, seed) { return new Cup({ code, seed, porJogador: true }); }
 
-  _draftSeed() { return hashSeed(`${this.seed}|cup`); }
+  _draftSeed(slot) { return hashSeed(this.porJogador ? `${this.seed}|cup|draft|${slot}` : `${this.seed}|cup`); }
   _runSeed() { return hashSeed(`${this.seed}|cup|run`); }
 
   get phase() {
@@ -43,7 +46,7 @@ export class Cup {
 
   toJSON() {
     return {
-      code: this.code, seed: this.seed, started: this.started, running: this.running, steps: this.steps,
+      code: this.code, seed: this.seed, porJogador: this.porJogador, started: this.started, running: this.running, steps: this.steps,
       players: this.players.map((p) => ({ name: p.name, token: p.token, style: p.style ?? null, actions: p.draft.actions })),
     };
   }
@@ -60,7 +63,7 @@ export class Cup {
     if (clean.length < 2) throw new GameError("invalid-name", "Nome do time precisa de 2–24 caracteres válidos.");
     if (!moderateName(clean).ok) throw new GameError("name-blocked", NAME_BLOCKED_MESSAGE);
     if (this.players.some((p) => p.name.toLowerCase() === clean.toLowerCase())) throw new GameError("name-taken", "Já existe um time com esse nome na sala.");
-    const player = { name: clean, token: hex(16), style: null, actions: [], draft: new Draft(this._draftSeed()) };
+    const player = { name: clean, token: hex(16), style: null, actions: [], draft: new Draft(this._draftSeed(this.players.length)) };
     this.players.push(player);
     return { slot: this.players.length - 1, token: player.token };
   }

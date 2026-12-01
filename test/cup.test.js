@@ -49,11 +49,10 @@ test("start: só o dono, só com 2+ jogadores, só no lobby", () => {
   throwsCode(() => c.apply(0, { t: "start" }), "bad-phase");
 });
 
-test("draft: não dá antes do start; mesmas ofertas iniciais p/ todos; trapaças recusadas", () => {
+test("draft: não dá antes do start; trapaças recusadas", () => {
   const c = cup(3);
   throwsCode(() => c.apply(0, { t: "refresh" }), "bad-phase");
   c.apply(0, { t: "start" });
-  assert.deepEqual(c.view(0).you.offers, c.view(2).you.offers);
   const notOffered = LINEUPS.find((l) => !c.view(0).you.offers.includes(l.id));
   throwsCode(() => c.apply(0, { t: "pick", lineupId: notOffered.id, nick: notOffered.jogadores[0].nick }), "not-offered");
   throwsCode(() => c.apply(0, { t: "style", style: "rush" }), "draft-incomplete");
@@ -137,4 +136,39 @@ test("200 campeonatos simulados: sempre terminam coerentes", () => {
     assert.equal(v.teams.filter((t) => t.status === "champion").length, 1);
     for (const h of v.result.humans) assert.ok(h.wins <= 3 && h.losses <= 3);
   }
+});
+
+/* ---------------- cada jogador tem o SEU sorteio ---------------- */
+const ofertasIniciais = (c, n) => Array.from({ length: n }, (_, i) => c.view(i).you.offers.join(","));
+
+test("campeonato: cada jogador recebe ofertas DIFERENTES (nada de elencos iguais)", () => {
+  for (const seed of [1, 2024, 99999]) {
+    const c = cup(6, seed); c.apply(0, { t: "start" });
+    assert.equal(new Set(ofertasIniciais(c, 6)).size, 6, "seed " + seed + ": ofertas repetidas entre jogadores");
+  }
+});
+
+test("campeonato: o sorteio de cada um é estável (recarregar a sala não muda as ofertas)", () => {
+  const c = cup(3, 7); c.apply(0, { t: "start" });
+  const antes = ofertasIniciais(c, 3);
+  const copia = Cup.fromJSON(JSON.parse(JSON.stringify(c.toJSON())));
+  assert.deepEqual(ofertasIniciais(copia, 3), antes);
+});
+
+test("campeonato: atualizar e escolher de um jogador não mexe nas ofertas dos outros", () => {
+  const c = cup(3, 11); c.apply(0, { t: "start" });
+  const outros = ofertasIniciais(c, 3).slice(1);
+  c.apply(0, { t: "refresh" });
+  assert.deepEqual(ofertasIniciais(c, 3).slice(1), outros);
+});
+
+test("sala guardada ANTES da regra (sem 'porJogador') continua com o sorteio único e não quebra as escolhas já feitas", () => {
+  const velha = new Cup({ code: "ABC234", seed: 5, started: true, players: [{ name: "A", token: "t1", actions: [] }, { name: "B", token: "t2", actions: [] }] });
+  assert.equal(velha.porJogador, false);
+  assert.deepEqual(velha.view(0).you.offers, velha.view(1).you.offers, "salas antigas mantêm as mesmas ofertas");
+  const [id, nick] = (() => { const o = velha.players[0].draft.offers; for (const x of o) for (const p of lu(x).jogadores) return [x, p.nick]; })();
+  velha.apply(0, { t: "pick", lineupId: id, nick });
+  const volta = Cup.fromJSON(JSON.parse(JSON.stringify(velha.toJSON())));
+  assert.equal(volta.porJogador, false);
+  assert.equal(volta.players[0].draft.picks[lu(id).jogadores.find((p) => p.nick === nick).papel].nick, nick);
 });
