@@ -267,3 +267,9 @@ code{border-radius:6px;}
 @keyframes perdeu{30%{opacity:.7;}}
 .spoil-cover:empty{display:none;}
 .live-skip{min-height:40px; padding-block:0; width:auto;}
+
+/* alturas travadas: a transmissão ao vivo e o cartão final têm exatamente a mesma altura, em qualquer fonte (Linux/Windows/celular) */
+.live-ticker{height:24px; min-height:24px; line-height:24px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; margin-top:6px; box-sizing:border-box;}
+
+.card.live{position:relative;}
+.ao-vivo{position:absolute; top:10px; right:12px; margin:0; line-height:1.2;}

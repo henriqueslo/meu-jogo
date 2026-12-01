@@ -64,9 +64,10 @@ export function matchCardHTML(m, { mine = false, mid, live = false, delay = 0, d
   const cls = (side) => (live ? "" : m.winner === side ? " winner" : " loser");
   return `<div class="card${mine ? " mine" : ""}${live ? " live" : ""}" style="${details ? "cursor:pointer; " : ""}animation-delay:${delay}ms;"${details ? ` data-toggle="${mid}"` : ""}${live ? ' data-live="1"' : ""}>
     ${mine ? '<span class="mine-tag">seu time</span>' : ""}
+    ${live ? '<span class="ao-vivo"><i aria-hidden="true"></i>ao vivo</span>' : ""}
     <div class="row">
       <div class="${lado(m.a)}" style="font-weight:700;">${esc(m.a.nome)}</div>
-      <div class="vs">Bo${m.bo}${live ? ' <span class="ao-vivo"><i aria-hidden="true"></i>ao vivo</span>' : ""}</div>
+      <div class="vs">Bo${m.bo}</div>
       <div class="${lado(m.b)}" style="font-weight:700; text-align:right;">${esc(m.b.nome)}</div>
     </div>
     <div class="row" style="margin-top:4px;">
