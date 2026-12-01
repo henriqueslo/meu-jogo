@@ -48,8 +48,9 @@ test("R1: o botão fica desabilitado enquanto espera a resposta (sem clique dupl
   await botao(page).click();
   await expect(botao(page)).toBeDisabled();
   await page.getByLabel(/Seu lance/).press("Enter");
-  await page.waitForTimeout(100);                                            // dá tempo de um envio indevido chegar
-  expect(log.bids.length).toBe(1);
+  await page.getByRole("button", { name: /Passar/ }).click();                 // mesmo socket, na ordem: quando o "passar" chega, um 2º lance indevido já teria chegado
+  await expect.poll(() => log.bids.some((m) => m.t === "pass")).toBe(true);
+  expect(log.bids.filter((m) => m.t === "bid").length).toBe(1);
 });
 
 test("R1 + R3: lance clicado na queda da conexão não se perde em silêncio: avisa, o botão segue ativo e, na volta, o lance sai", async ({ page }) => {

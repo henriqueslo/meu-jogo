@@ -53,7 +53,7 @@ test("ranking: leaderboard e rankOf do SQL batem com a ordem do JS (tier, vitór
   const combos = [];
   for (const tier of [1, 2, 3, 4]) for (const wins of [0, 2, 3]) for (const forca of [70, 70, 90]) combos.push({ tier, wins, forca });
   // 36 linhas, muitas idênticas em tudo menos created_at; embaralhadas de forma determinística
-  const rows = combos.flatMap((c, i) => [entry({ ...c, losses: 3 - c.wins }), entry({ ...c, losses: 3 - c.wins, created_at: `2026-11-26T11:00:00.${String(++seq).padStart(3, "0")}Z` })])
+  const rows = combos.flatMap((c) => [entry({ ...c, losses: 3 - c.wins }), entry({ ...c, losses: 3 - c.wins, created_at: `2026-11-26T11:00:00.${String(++seq).padStart(3, "0")}Z` })])
     .sort((a, b) => ((a.player_id.length * 7919 + a.player_id.charCodeAt(1) * 31) % 13) - ((b.player_id.length * 7919 + b.player_id.charCodeAt(1) * 31) % 13));
   for (const r of rows) { await s.insertEntry(r); await mem.insertEntry({ ...r }); }
   const sql = await s.leaderboard("2026-11-26", 100), js = await mem.leaderboard("2026-11-26", 100);

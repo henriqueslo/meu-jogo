@@ -250,7 +250,7 @@ export class Auction {
       if (connected[s]) { if (s in this.away) { delete this.away[s]; changed = true; } }
       else if (!(s in this.away)) { this.away[s] = now; changed = true; }
     }
-    const saiu = Object.entries(this.away).filter(([, desde]) => now - desde >= AWAY_MS).sort((a, b) => a[1] - b[1] || a[0] - b[0])[0];
+    const saiu = Object.entries(this.away).filter(([, desde]) => now - desde >= AWAY_MS).sort((a, b) => a[1] - b[1] || Number(a[0]) - Number(b[0]))[0];
     if (saiu) { this._cancel(Number(saiu[0]), "offline"); return true; }
     for (let guard = 0; guard < 1000 && this.phase === "auction"; guard++) {
       if (this.step === "bidding") {

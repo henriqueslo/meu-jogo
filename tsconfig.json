@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "include": ["types/*.d.ts", "worker/**/*.js", "site/js/engine.js", "site/js/moderation.js", "site/js/session.js", "site/js/daily.js", "site/js/net.js", "site/js/pix.js", "site/js/qr.js"]
+}
