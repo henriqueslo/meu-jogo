@@ -87,11 +87,12 @@ test.describe("celular 375px", () => {
     await expect(page.getByRole("heading", { name: /Multiplayer/i })).toBeHidden();
   });
 
-  test("com a API: Modo rápido e Desafio diário lado a lado, cada um com resumo e botão", async ({ page }) => {
+  test("com a API: Modo rápido e Desafio diário um embaixo do outro (largura inteira, sem texto espremido), cada um com resumo e botão", async ({ page }) => {
     const g = new GamePage(page); await g.stubOnlineApi(); await g.open();
     const [a, b] = [await box(modoRapido(page)), await box(desafio(page))];
-    expect(b.x, "Desafio à direita do Modo rápido").toBeGreaterThanOrEqual(a.right);
-    expect(Math.abs(a.y - b.y)).toBeLessThan(4);
+    expect(b.y, "Desafio abaixo do Modo rápido").toBeGreaterThanOrEqual(a.bottom - 1);
+    expect(Math.abs(a.x - b.x)).toBeLessThan(2); expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+    expect(a.width, "cartão de largura inteira (título e botão cabem numa linha)").toBeGreaterThan(300);
     await expect(modoRapido(page).getByRole("button", { name: /Jogar agora/ })).toBeVisible();
     await expect(desafio(page).getByRole("button", { name: /Jogar o desafio/ })).toBeVisible();
     for (const c of [modoRapido(page), desafio(page)]) await expect(c.locator("p")).not.toHaveText("");     // resumo
@@ -171,13 +172,13 @@ test.describe("celular 375px", () => {
   });
 
   /* ------------------------------ Multiplayer ------------------------------ */
-  test("Multiplayer: Campeonato e Leilão lado a lado; 'Entrar com código' embaixo", async ({ page }) => {
+  test("Multiplayer: Campeonato, Leilão e 'Entrar com código' empilhados, cada um em largura inteira", async ({ page }) => {
     const g = new GamePage(page); await g.stubOnlineApi(); await g.open();
     await expect(page.getByRole("heading", { name: /Multiplayer/i })).toBeVisible();
     const [c, l, j] = [await box(campeonato(page)), await box(leilao(page)), await box(codigo(page))];
-    expect(l.x, "Leilão à direita do Campeonato").toBeGreaterThanOrEqual(c.right);
-    expect(Math.abs(c.y - l.y)).toBeLessThan(4);
-    expect(j.y, "entrar com código abaixo dos dois").toBeGreaterThanOrEqual(Math.max(c.bottom, l.bottom) - 1);
+    expect(l.y, "Leilão abaixo do Campeonato").toBeGreaterThanOrEqual(c.bottom - 1);
+    expect(j.y, "entrar com código abaixo dos dois").toBeGreaterThanOrEqual(l.bottom - 1);
+    expect(Math.abs(c.width - l.width)).toBeLessThan(2); expect(c.width).toBeGreaterThan(300);
     await expect(campeonato(page).getByRole("button", { name: /Criar campeonato/ })).toBeVisible();
     await expect(codigo(page).getByLabel("Código da sala")).toBeVisible();
     await expect(codigo(page).getByRole("button", { name: /^Entrar/ })).toBeVisible();

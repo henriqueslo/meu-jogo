@@ -125,6 +125,10 @@ button .ico{margin-right:.55em;}
 @media (hover:hover){.style-opt:hover{transform:translateY(-1px); box-shadow:inset 0 0 0 1.5px var(--ct), var(--sh-2);}}
 .style-opt.sel{box-shadow:inset 0 0 0 2px var(--t), 0 6px 18px color-mix(in srgb, var(--t) 22%, transparent);}
 
+/* texto de botões e títulos: nunca partir palavra no meio; se precisar quebrar, quebra equilibrado */
+button,h1,h2,h3{overflow-wrap:normal; word-break:normal; text-wrap:balance;}
+.rollbtn{font-size:14.5px; letter-spacing:.5px;}
+
 /* ---------- campos ---------- */
 input[type="text"]{
   width:100%; background:var(--panel); color:var(--text); border:1.5px solid var(--line-strong); border-radius:var(--r-md);
@@ -147,7 +151,7 @@ input::placeholder{color:var(--dim); opacity:.85; font-weight:400;}
 .mode-cup{--accent:var(--gold); border-top-color:var(--gold);} .mode-auction{--accent:var(--t); border-top-color:var(--t);}
 .mode-join{--accent:var(--ct); border-top-color:var(--ct);}
 @media (hover:hover){.mode-card:hover{transform:translateY(-2px); box-shadow:var(--sh-2);}}
-.mode-card h3{display:flex; align-items:center; gap:.55em; font-size:18px; letter-spacing:.5px;}
+.mode-card h3{display:flex; align-items:center; gap:.55em; font-size:18px; letter-spacing:.5px; overflow-wrap:normal; word-break:normal; min-width:0;}
 .mode-card h3 .ico{width:1.7em; height:1.7em; margin:0; padding:.32em; border-radius:10px; color:var(--accent);
   background:color-mix(in srgb, var(--accent) 16%, transparent);}
 .mode-card p{font-size:15px; line-height:1.45;}
@@ -218,7 +222,12 @@ code{border-radius:6px;}
   main{padding-top:24px;}
   .mode-card{padding:16px;}
 }
-@media (max-width:480px){
+@media (max-width:519px){
+  .mode-row{grid-template-columns:1fr;}                    /* um cartão por linha: título e botão numa linha só, sem palavra partida */
   .mode-card{padding:14px;}
+  .mode-card > button{min-height:48px;}
   .result-hero h2{font-size:25px;}
+}
+@media (max-width:420px){
+  .action-bar > .secondary .ico{display:none;}             /* os botões lado a lado ficam sem ícone: o texto ganha a largura */
 }

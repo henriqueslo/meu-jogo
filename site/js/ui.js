@@ -362,7 +362,7 @@ function nextStepsHTML() {
     <p>Chame amigos para um campeonato${daily ? " ou entre no desafio de hoje, em que todos jogam o mesmo baralho" : ""}.</p>
     <div class="next-actions">
       <button class="secondary" id="btn-next-cup" type="button">${ico("trophy")} Criar campeonato</button>
-      ${daily ? '<button class="secondary" id="btn-next-daily" type="button">${ico("calendar")} Desafio diário</button>' : ""}
+      ${daily ? '<button class="secondary" id="btn-next-daily" type="button">' + ico("calendar") + ' Desafio diário</button>' : ""}
     </div></section>`;
 }
 
