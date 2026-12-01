@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LINEUPS, ROLES } from "../site/js/data.js";
+import { ROLES } from "../site/js/data.js";
 import { Draft, GameError, actionsToLog, verifyDraft } from "../site/js/engine.js";
 import { Cup } from "../worker/cup.js";
 

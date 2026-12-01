@@ -1,0 +1,10 @@
+{
+  "name": "minha-lineup-load",
+  "private": true,
+  "description": "Scripts de carga e medição do Minha LineUp. Só rodam contra `wrangler dev --local` (nunca contra produção).",
+  "type": "commonjs",
+  "dependencies": {
+    "autocannon": "9.0.0",
+    "ws": "8.23.1"
+  }
+}

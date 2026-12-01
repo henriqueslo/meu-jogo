@@ -2,6 +2,7 @@
  * Local e sem dependências. A saída é conferida em test/pix.test.js e com um leitor de QR de verdade. */
 
 /* Por versão (nível M): [palavras de EC por bloco, [nº de blocos, dados por bloco], [nº de blocos longos, dados por bloco longo]] */
+/** @type {Array<null | [number, [number, number], [number, number]]>} por versão: [bytes de correção por bloco, [nº de blocos curtos, tamanho], [nº de blocos longos, tamanho]] */
 const M = [null,
   [10, [1, 16], [0, 0]], [16, [1, 28], [0, 0]], [26, [1, 44], [0, 0]], [18, [2, 32], [0, 0]], [24, [2, 43], [0, 0]],
   [16, [4, 27], [0, 0]], [18, [4, 31], [0, 0]], [22, [2, 38], [2, 39]], [22, [3, 36], [2, 37]], [26, [4, 43], [1, 44]]];

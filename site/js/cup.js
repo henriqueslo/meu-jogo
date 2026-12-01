@@ -5,7 +5,7 @@
  * A experiência segue a do jogo solo (estilo com contexto, campanha à vista, herói e jornada no resultado,
  * compartilhar, barra de ações fixa): as peças compartilhadas estão em parts.js. */
 import { ROLES } from "./data.js";
-import { esc, slotHTML, offersHTML, lineupById, draftSlotsHTML } from "./render.js";
+import { esc, offersHTML, lineupById, draftSlotsHTML } from "./render.js";
 import { connect, createRoom as createRoomOf, normalizeCode } from "./net.js";
 import {
   styleChooserHTML, squadLineHTML, wireStyleChooser, STYLE_NAME, cupJourney, campaignPanelHTML, campaignStatusText, NEXT_AFTER,
@@ -29,7 +29,7 @@ const KIND = {
   auctions: { nome: "Leilão", baixo: "leilão", param: "leilao" },
 };
 let kind = "cups";
-let conn = null, view = null, myCode = "", myName = "", notice = "";
+let conn = null, view = null, myCode = "", notice = "";
 let pendingStyle = DEFAULT_STYLE;          // o que está marcado na tela (só vai ao servidor ao confirmar)
 let onExit = () => {};
 
@@ -46,7 +46,7 @@ export const createAuction = () => createRoomOf("auctions");
 function openRoom(k, { code, name, exit }) {
   if (conn) { conn.detach(); conn = null; }                                  // nunca duas conexões ao mesmo tempo (a antiga disputaria o token e derrubaria a nova)
   kind = k;
-  myCode = normalizeCode(code); myName = name; onExit = exit; view = null; notice = ""; pendingStyle = DEFAULT_STYLE;
+  myCode = normalizeCode(code); onExit = exit; view = null; notice = ""; pendingStyle = DEFAULT_STYLE;
   bidText = ""; lastKey = null; lastIdx = null; bidPending = false;
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $("screen-cup").classList.add("active");

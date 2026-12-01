@@ -151,7 +151,9 @@ test("lance acima do máximo: explica a reserva e não envia", async ({ page }) 
   await campo(page).fill("97");
   await expect(page.getByRole("alert").filter({ hasText: /máximo.*96/i })).toBeVisible();
   await expect(darLance(page)).toBeDisabled();
-  await page.waitForTimeout(150);
+  // Sem esperar tempo: o "passar" vai pelo mesmo socket, na ordem. Quando ele chega, qualquer lance indevido anterior já teria chegado.
+  await page.getByRole("button", { name: /Passar/ }).click();
+  await expect.poll(() => enviadas.some((m) => m.t === "pass")).toBe(true);
   expect(enviadas.filter((m) => m.t === "bid")).toEqual([]);
 });
 

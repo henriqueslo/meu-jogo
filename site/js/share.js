@@ -26,7 +26,7 @@ export function drawShareCard(d){
   const w1 = c.measureText('MINHA').width;
   const w2 = c.measureText('LINEUP').width;
   const gapT = 18;
-  let tx = W/2 - (w1 + gapT + w2)/2;
+  const tx = W/2 - (w1 + gapT + w2)/2;
   c.fillStyle = T; c.fillText('MINHA', tx, 130);
   c.fillStyle = CT; c.fillText('LINEUP', tx + w1 + gapT, 130);
 

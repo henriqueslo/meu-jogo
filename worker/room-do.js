@@ -8,6 +8,9 @@ import { Auction } from "./auction.js";
 import { makeBucket, MAX_MESSAGE_BYTES, nextAlarm, decideAlarm, keepAlarm, packRoom, unpackRoom } from "./rooms.js";
 import { log } from "./log.js";
 
+/** A lógica pura de uma sala: o campeonato (sem relógio) ou o leilão (com tick e nextDeadline). */
+/** @typedef {(Cup & Partial<Pick<Auction, "tick" | "nextDeadline">>) | Auction} Jogo */
+
 const TTL_MS = 60 * 60 * 1000;      // sala some após 1 h sem atividade
 const MAX_SOCKETS = 16;             // até 8 jogadores + folga para reconexões
 const CLOSE = { REPLACED: 4000, BAD_HELLO: 4003, RATE: 4008, TOO_BIG: 4009, FULL: 4013 };
@@ -16,8 +19,12 @@ const CLOSE = { REPLACED: 4000, BAD_HELLO: 4003, RATE: 4008, TOO_BIG: 4009, FULL
  * join/apply/view/toJSON/fromJSON. CupRoom = campeonato; AuctionRoom = leilão (que também tem relógio:
  * tick(now, connected) e nextDeadline(), servidos pelo alarme do Durable Object). */
 class GameRoom extends DurableObject {
+  /** @returns {typeof Cup | typeof Auction} */
+  get Logic() { throw new Error("GameRoom é abstrata: use CupRoom ou AuctionRoom"); }   // as subclasses dizem qual é a lógica pura
+
   constructor(ctx, env) {
     super(ctx, env);
+    /** @type {Jogo | null} */
     this.game = null;
     this.ttlAt = null;                  // quando a sala expira (1 h depois da última atividade de um jogador)
     this.alarmAt = null;                // alarme já armado (para não regravar o mesmo alarme a cada mensagem)

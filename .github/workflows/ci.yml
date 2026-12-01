@@ -8,8 +8,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm test
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Estilo e bugs óbvios (ESLint), tipos nos módulos puros (tsc, sem build) e os testes unitários com cobertura mínima em worker/.
+      - run: npm run check
 
   # Testes de interface (UX) no navegador: sem rolagem lateral, alvos de toque, texto legível…
   e2e:

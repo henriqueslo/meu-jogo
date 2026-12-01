@@ -38,7 +38,7 @@ test("keepAlarm: um alarme já armado e AINDA futuro que acorda antes (ou na hor
 
 test("sala sem relógio (campeonato): a atividade empurra o fim da sala, mas o alarme antigo continua valendo", () => {
   const t0 = 1_000_000, ttl1 = t0 + TTL;
-  let armed = nextAlarm({ ttlAt: ttl1, deadline: null });
+  const armed = nextAlarm({ ttlAt: ttl1, deadline: null });
   for (let i = 1; i <= 50; i++) {                                                  // 50 mensagens ao longo de 10 min
     const now = t0 + i * 12_000, next = nextAlarm({ ttlAt: now + TTL, deadline: null });
     assert.equal(keepAlarm({ armed, next, now }), true, "mensagem " + i + ": não precisa regravar o alarme");
