@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handleRooms, MAX_ROOMS_PER_MINUTE, MAX_INFO_PER_MINUTE } from "../worker/rooms-api.js";
+import { handleRooms, MAX_ROOMS_PER_MINUTE, MAX_INFO_PER_MINUTE, MAX_WS_PER_MINUTE } from "../worker/rooms-api.js";
 import { isCode } from "../worker/rooms.js";
 
 const NOW = new Date("2026-08-10T15:00:00Z");
@@ -34,7 +34,7 @@ function fakeLimiter(max) {
 }
 const mkEnv = () => ({
   DAILY_SECRET: "test-secret-0123456789", CUP: fakeRoomNs(),
-  RATE_CREATE: fakeLimiter(MAX_ROOMS_PER_MINUTE), RATE_INFO: fakeLimiter(MAX_INFO_PER_MINUTE),
+  RATE_CREATE: fakeLimiter(MAX_ROOMS_PER_MINUTE), RATE_INFO: fakeLimiter(MAX_INFO_PER_MINUTE), RATE_WS: fakeLimiter(MAX_WS_PER_MINUTE),
 });
 const post = (env, ip = "1.1.1.1") =>
   handleRooms(new Request("http://x/api/v1/cups", { method: "POST", headers: { "cf-connecting-ip": ip } }), env, NOW);
@@ -163,9 +163,41 @@ test("wrangler.toml declara os dois limitadores com os mesmos números do códig
   const { readFileSync } = await import("node:fs");
   const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const bloco = (name) => new RegExp(String.raw`\[\[ratelimits\]\]\s*name = "${name}"\s*namespace_id = "(\d+)"\s*simple = \{ limit = (\d+), period = (\d+) \}`).exec(toml);
-  const c = bloco("RATE_CREATE"), i = bloco("RATE_INFO");
-  assert.ok(c && i, "os dois [[ratelimits]] precisam existir");
-  assert.equal(Number(c[2]), MAX_ROOMS_PER_MINUTE); assert.equal(Number(i[2]), MAX_INFO_PER_MINUTE);
-  assert.ok([10, 60].includes(Number(c[3])) && [10, 60].includes(Number(i[3])), "o binding só aceita janelas de 10 ou 60 s");
-  assert.notEqual(c[1], i[1], "namespace_id diferente: contadores separados");
+  const c = bloco("RATE_CREATE"), i = bloco("RATE_INFO"), w = bloco("RATE_WS");
+  assert.ok(c && i && w, "os três [[ratelimits]] precisam existir");
+  assert.equal(Number(c[2]), MAX_ROOMS_PER_MINUTE); assert.equal(Number(i[2]), MAX_INFO_PER_MINUTE); assert.equal(Number(w[2]), MAX_WS_PER_MINUTE);
+  assert.ok([c, i, w].every((b) => [10, 60].includes(Number(b[3]))), "o binding só aceita janelas de 10 ou 60 s");
+  assert.equal(new Set([c[1], i[1], w[1]]).size, 3, "namespace_id diferente: contadores separados");
+});
+
+/* ------------------------------ pacote "custo": limite no upgrade do WebSocket (F-03) ------------------------------ */
+test("F-03: o upgrade do WebSocket tem limite por rede e por minuto (429, retry-after 60) e NÃO chega ao Durable Object depois dele", async () => {
+  const env = mkEnv(), ok = { upgrade: "websocket", origin: "https://minhalineup.com", "cf-connecting-ip": "8.8.8.8" };
+  for (let i = 0; i < MAX_WS_PER_MINUTE; i++) assert.equal((await ws(env, "abc234", ok)).status, 200);
+  const r = await ws(env, "abc234", ok);
+  assert.equal(r.status, 429); assert.equal(r.headers.get("retry-after"), "60"); assert.match(r.headers.get("content-type"), /problem\+json/);
+  assert.equal(env.CUP.forwarded.length, MAX_WS_PER_MINUTE, "a tentativa recusada não acordou o Durable Object");
+  assert.equal((await ws(env, "abc234", { ...ok, "cf-connecting-ip": "7.7.7.7" })).status, 200, "outra rede não é afetada");
+});
+
+test("F-03: as checagens baratas vêm ANTES do limitador (código inválido, sem upgrade e origem errada não gastam o limite)", async () => {
+  const env = mkEnv(), h = { "cf-connecting-ip": "5.5.5.5" };
+  assert.equal((await ws(env, "xx", { upgrade: "websocket", origin: "https://minhalineup.com", ...h })).status, 404);
+  assert.equal((await ws(env, "ABC234", { origin: "https://minhalineup.com", ...h })).status, 426);
+  assert.equal((await ws(env, "ABC234", { upgrade: "websocket", origin: "https://evil.example", ...h })).status, 403);
+  assert.equal(env.RATE_WS.keys.length, 0);
+});
+
+test("F-03: a chave do limitador do WebSocket é um hash (nunca o IP) e separada das outras (ws:)", async () => {
+  const env = mkEnv();
+  await ws(env, "abc234", { upgrade: "websocket", origin: "https://minhalineup.com", "cf-connecting-ip": "9.9.9.9" });
+  assert.match(env.RATE_WS.keys[0], /^ws:[0-9a-f]{64}$/); assert.ok(!env.RATE_WS.keys[0].includes("9.9.9.9"));
+  assert.equal(env.RATE_CREATE.keys.length, 0); assert.equal(env.RATE_INFO.keys.length, 0);
+});
+
+test("F-03: sem o limitador configurado o WebSocket continua funcionando (falha aberta, com aviso no log)", async () => {
+  const env = mkEnv(); delete env.RATE_WS;
+  const avisos = [], orig = console.warn; console.warn = (l) => avisos.push(JSON.parse(l));
+  try { assert.equal((await ws(env, "abc234", { upgrade: "websocket", origin: "https://minhalineup.com" })).status, 200); } finally { console.warn = orig; }
+  assert.ok(avisos.some((a) => a.event === "limiter_missing" && a.binding === "RATE_WS"));
 });

@@ -9,6 +9,7 @@ import { log } from "./log.js";
 /* Limites por rede e por MINUTO (o Rate Limiting binding só tem janelas de 10 ou 60 s). Têm de bater com o wrangler.toml. */
 export const MAX_ROOMS_PER_MINUTE = 3;
 export const MAX_INFO_PER_MINUTE = 20;
+export const MAX_WS_PER_MINUTE = 30;                                 // conexões novas por rede e minuto (reconectar e trocar de sala cabem folgado)
 const KINDS = { cups: { ns: "CUP", key: "cup" }, auctions: { ns: "AUCTION", key: "auction" } };
 
 const randomSeed = () => globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
@@ -60,6 +61,11 @@ export async function roomSocket(request, env, rawCode, kind = KINDS.cups) {
   if (!isCode(code)) throw new ApiError(404, "not-found", "Not found", "Sala inexistente.");
   if (request.headers.get("upgrade") !== "websocket") throw new ApiError(426, "upgrade-required", "Upgrade required", "Use WebSocket.");
   if (!originAllowed(request)) throw new ApiError(403, "forbidden-origin", "Forbidden origin", "Origem não permitida.");
+  // Só depois das checagens baratas: cada tentativa que passa daqui acorda um Durable Object (uma requisição da cota deles),
+  // inclusive de sala que não existe. O limite por rede impede varrer códigos ou lotar a cota por esse caminho.
+  if (!(await allowed(env.RATE_WS, await keyOf("ws", request, env), "RATE_WS"))) {
+    throw new ApiError(429, "rate-limited", "Too many requests", "Muitas conexões em pouco tempo. Aguarde um minuto.", { retry_after: 60 });
+  }
   return env[kind.ns].get(env[kind.ns].idFromName(code)).fetch(request);
 }
 

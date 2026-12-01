@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStreams, pickRandomLineups } from "../site/js/engine.js";
-import { handle, memoryStore, seedForDay, dayOf } from "../worker/handler.js";
+import { handle, memoryStore, seedForDay, dayOf, RANK_CAP } from "../worker/handler.js";
 
 const env = { DAILY_SECRET: "segredo-de-teste-ALEATORIO-0123456789" };
 const NOW = new Date("2026-11-29T15:00:00Z"), DAY = dayOf(NOW);
@@ -146,4 +146,17 @@ test("F-05: a checagem de Origin vale só para o POST do Desafio; ler seed e ran
   const get = (path) => handle(new Request("http://x" + path, { headers: { origin: "https://outro.example" } }), env, memoryStore(), NOW);
   assert.equal((await get("/api/v1/daily")).status, 200);
   assert.equal((await get("/api/v1/daily/leaderboard")).status, 200);
+});
+
+/* ------------------------------ pacote "custo": posição no ranking com teto ------------------------------ */
+test("resposta do envio: posição exata até o teto; acima dele, rank = teto + 1 e rank_capped = true", async () => {
+  const store = memoryStore();
+  for (let i = 0; i < RANK_CAP + 20; i++) await store.insertEntry({ day: DAY, player_id: "p" + i, team_name: "T" + i, style: "rush", forca: 1, wins: 3, losses: 0, tier: 4, champion: 1, perfeito: 1, squad_json: "{}", ip_hash: "h" + i, created_at: "2026-11-29T10:00:00.000Z" });
+  const j = await (await post(store, { headers: { "cf-connecting-ip": "6.6.6.6" } })).json();
+  assert.equal(j.rank, RANK_CAP + 1); assert.equal(j.rank_capped, true);
+});
+
+test("resposta do envio: dentro do teto não traz rank_capped", async () => {
+  const j = await (await post(memoryStore())).json();
+  assert.equal(j.rank, 1); assert.equal(j.rank_capped, undefined);
 });

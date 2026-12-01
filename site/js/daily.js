@@ -42,7 +42,7 @@ export async function submitEntry({ teamName, style, draft }) {
       body: JSON.stringify({ player_id: playerId(), team_name: teamName, style, draft }),
     });
     const j = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, rank: j.rank, entry: j.entry }
+    return r.ok ? { ok: true, rank: j.rank, capped: !!j.rank_capped, entry: j.entry }
       : { ok: false, status: r.status, detail: j.detail ?? "Erro ao enviar.", slug: String(j.type ?? "").split("/").pop() };   // slug: o motivo (ex.: invalid-draft)
   } catch { return { ok: false, status: 0, detail: "Sem conexão com o servidor." }; }
 }

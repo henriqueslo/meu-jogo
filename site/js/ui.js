@@ -487,7 +487,7 @@ function dailySection() {
     const msg = $("daily-msg");
     if (r.ok) {
       markPlayed(state.daily.day); top5Dirty = true;
-      msg.textContent = `✅ Enviado! Você está em #${r.rank} hoje.`;
+      msg.textContent = r.capped ? `✅ Enviado! Você ficou além do #${r.rank - 1} hoje.` : `✅ Enviado! Você está em #${r.rank} hoje.`;
       btn.remove();
     } else if (r.slug === "invalid-draft" && await renovarDesafio({ force: true })) {
       msg.textContent = "O desafio foi renovado (o dia virou) e este draft não vale mais. Volte ao início e jogue o desafio de hoje.";

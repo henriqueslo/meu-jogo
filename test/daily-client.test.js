@@ -71,3 +71,11 @@ test("submitEntry devolve o motivo do erro (slug do problem+json) para a tela de
   globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => { throw new Error("html"); } });
   assert.equal((await submitEntry({ teamName: "T", style: "rush", draft: [] })).slug, "");
 });
+
+test("submitEntry avisa quando a posição passou do teto do ranking (capped) e mantém o rank", async () => {
+  globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ rank: 101, rank_capped: true, entry: {} }) });
+  const r = await submitEntry({ teamName: "T", style: "rush", draft: [] });
+  assert.equal(r.ok, true); assert.equal(r.rank, 101); assert.equal(r.capped, true);
+  globalThis.fetch = async () => ({ ok: true, status: 201, json: async () => ({ rank: 7, entry: {} }) });
+  assert.equal((await submitEntry({ teamName: "T", style: "rush", draft: [] })).capped, false);
+});

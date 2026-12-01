@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { log, sanitizeFields } from "../worker/log.js";
-import { metricFor, observe, routeOf } from "../worker/metrics.js";
+import { metricFor, observe, routeOf, createMetricsBuffer } from "../worker/metrics.js";
 import { handle, memoryStore, dayOf } from "../worker/handler.js";
 
 const NOW = new Date("2026-08-10T15:00:00Z");
+const agora = { flushMs: 0 };                       // nestes testes a gravação em lote acontece logo (o lote em si é testado em metrics-lote.test.js)
+const ja = () => ({ ...agora, buffer: createMetricsBuffer() });
 const DAY = dayOf(NOW);
 
 function capture(fn) {            // captura console.log/warn/error
@@ -53,10 +55,10 @@ test("metricFor: mapeia respostas para contadores", () => {
 test("observe: conta no store e registra 5xx sem expor IP/corpo", async () => {
   const store = memoryStore();
   const req = new Request("http://x/api/v1/cups", { method: "POST", headers: { "cf-connecting-ip": "9.9.9.9" } });
-  await observe(req, new Response(null, { status: 201 }), store, NOW);
-  await observe(req, new Response(null, { status: 201 }), store, NOW);
+  await observe(req, new Response(null, { status: 201 }), store, NOW, ja());
+  await observe(req, new Response(null, { status: 201 }), store, NOW, ja());
   assert.equal(store.counts.get(`${DAY}|cup_created`), 2);
-  const lines = await capture(() => observe(req, new Response(null, { status: 500 }), store, NOW));
+  const lines = await capture(() => observe(req, new Response(null, { status: 500 }), store, NOW, ja()));
   assert.equal(store.counts.get(`${DAY}|server_error`), 1);
   const o = JSON.parse(lines.find((l) => l.k === "error").l);
   assert.deepEqual(o, { level: "error", event: "http_5xx", route: "/api/v1/cups", status: 500, method: "POST" });
@@ -64,8 +66,8 @@ test("observe: conta no store e registra 5xx sem expor IP/corpo", async () => {
 });
 
 test("observe nunca lança, mesmo com o D1 fora do ar", async () => {
-  const boom = { count: async () => { throw new Error("d1 down"); } };
-  const lines = await capture(() => observe(new Request("http://x/api/v1/cups", { method: "POST" }), new Response(null, { status: 201 }), boom, NOW));
+  const boom = { count: async () => { throw new Error("d1 down"); }, countMany: async () => { throw new Error("d1 down"); } };
+  const lines = await capture(() => observe(new Request("http://x/api/v1/cups", { method: "POST" }), new Response(null, { status: 201 }), boom, NOW, ja()));
   assert.ok(lines.some((l) => l.l.includes("metrics_failed")));
 });
 

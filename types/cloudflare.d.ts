@@ -8,3 +8,4 @@ declare module "cloudflare:workers" {
 }
 declare const WebSocketPair: new () => { 0: any; 1: any };
 interface ResponseInit { webSocket?: any }
+interface CacheStorage { default: Cache }
