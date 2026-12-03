@@ -15,9 +15,13 @@ CREATE TABLE IF NOT EXISTS daily_entries (
   squad_json  TEXT    NOT NULL,
   ip_hash     TEXT    NOT NULL,
   created_at  TEXT    NOT NULL,
+  fase        INTEGER NOT NULL DEFAULT 0,  -- 6 perfeito · 5 campeão · 4 vice · 3 semifinal · 2 quartas · 1 suíço
+  saldo       INTEGER NOT NULL DEFAULT 0,  -- rounds ganhos - perdidos no Major inteiro
+  mapas_perdidos INTEGER NOT NULL DEFAULT 0, -- mapas perdidos nos playoffs
   PRIMARY KEY (day, player_id)
 );
-CREATE INDEX IF NOT EXISTS idx_daily_rank ON daily_entries (day, tier DESC, wins DESC, forca ASC, created_at ASC);
+-- Banco que já existia antes destas 3 colunas: rodar UMA vez worker/migrations/0002-ranking-semanal.sql.
+CREATE INDEX IF NOT EXISTS idx_daily_rank2 ON daily_entries (day, fase DESC, wins DESC, losses ASC, mapas_perdidos ASC, saldo DESC, forca ASC, created_at ASC);
 CREATE INDEX IF NOT EXISTS idx_daily_ip   ON daily_entries (day, ip_hash);
 
 -- Fase 2: contador de rate limit (salas criadas por hora e rede). Linhas > 2 h são apagadas a cada uso.

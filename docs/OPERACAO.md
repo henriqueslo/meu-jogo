@@ -152,6 +152,8 @@ O Client ID **não é segredo** (vai para o navegador): fica em `wrangler.toml` 
 
 **Tabela da tentativa (uma vez, ANTES do deploy que a usa):** `npx wrangler d1 execute minhalineup --remote --file=worker/schema.sql` (cria `weekly_starts`; o resto já existe, tudo é `IF NOT EXISTS`). Sem ela, “Jogar o desafio” falha com erro 500.
 
+**Ranking do modo difícil (uma vez, ANTES do deploy que o usa):** `npx wrangler d1 execute minhalineup --remote --file=worker/migrations/0002-ranking-semanal.sql` (acrescenta `fase`, `saldo`, `mapas_perdidos` e troca o índice). Rodar de novo dá erro de coluna duplicada e não estraga nada.
+
 ## Girar o segredo do Desafio (`DAILY_SECRET`)
 
 A seed do Desafio de cada semana é um HMAC da semana com esse segredo, e o código de cada conta Google no ranking também depende dele. Girar o segredo (a cada alguns meses, ou se houver suspeita de vazamento) muda a seed da semana **atual** na hora (e quem já jogou nesta semana poderia jogar de novo: gire logo depois da virada de segunda): quem estava no meio de um draft vê "o desafio foi renovado" ao enviar e joga de novo. As entradas já gravadas no ranking não são afetadas. Também muda o hash de IP da semana e a chave do limitador de salas (o limite de 10 envios por rede na semana recomeça uma vez).

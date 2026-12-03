@@ -97,3 +97,48 @@ test("PRNG: shuffle é permutação e seeds distintos divergem", () => {
   assert.deepEqual([...a].sort(), [1, 2, 3, 4, 5, 6]);
   assert.notDeepEqual(shuffle([...Array(20).keys()], mulberry32(1)), shuffle([...Array(20).keys()], mulberry32(2)));
 });
+
+/* ------------------------------ desafio semanal: modo difícil ------------------------------ */
+test("modo difícil: o campo é o dos 15 times mais fortes da história, com +2 de forma; o Modo rápido não muda", async () => {
+  const { DESAFIO_REGRAS } = await import("../site/js/engine.js");
+  const { LINEUPS } = await import("../site/js/data.js");
+  assert.deepEqual({ ...DESAFIO_REGRAS }, { campo: 15, forma: 2 });
+  const fortes = new Set([...LINEUPS].sort((a, b) => b.forca - a.forca).slice(0, 15).map((l) => l.id));
+  const squad = resolveSquad(draft(7));
+  const t = createTournament({ teamName: "T", squad, style: "tatico", seed: 7, regras: DESAFIO_REGRAS });
+  for (const ia of t.teams.filter((x) => !x.isUser)) {
+    const base = ia.id.replace(/-ai\d+$/, "");
+    assert.ok(fortes.has(base), base);
+    assert.equal(ia.forca, Math.round(LINEUPS.find((l) => l.id === base).jogadores.reduce((s, p) => s + p.forca, 0) / 5) + 2);
+  }
+  const livreA = createTournament({ teamName: "T", squad, style: "tatico", seed: 7 }), livreB = createTournament({ teamName: "T", squad, style: "tatico", seed: 7, regras: null });
+  playToEnd(livreA); playToEnd(livreB);
+  assert.deepEqual(summarize(livreA), summarize(livreB));
+});
+
+test("modo difícil é mais difícil: com o mesmo draft e a mesma seed, menos títulos e mais quedas no suíço (60 seeds)", () => {
+  let titulosLivre = 0, titulosDificil = 0, suicoLivre = 0, suicoDificil = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const squad = resolveSquad(draft(seed));
+    for (const regras of [null, { campo: 15, forma: 2 }]) {
+      const t = createTournament({ teamName: "T", squad, style: "tatico", seed, regras }); playToEnd(t); const s = summarize(t);
+      if (regras) { titulosDificil += s.isChampion; suicoDificil += !s.wasInPlayoffs; } else { titulosLivre += s.isChampion; suicoLivre += !s.wasInPlayoffs; }
+    }
+  }
+  assert.ok(titulosDificil < titulosLivre, `títulos: difícil ${titulosDificil} x livre ${titulosLivre}`);
+  assert.ok(suicoDificil > suicoLivre, `quedas no suíço: difícil ${suicoDificil} x livre ${suicoLivre}`);
+});
+
+test("summarize: fase (até onde chegou), saldo de rounds e mapas perdidos nos playoffs batem com o torneio", () => {
+  const vistas = new Set();
+  for (let seed = 1; seed <= 80; seed++) {
+    const t = createTournament({ teamName: "T", squad: resolveSquad(draft(seed)), style: "aim", seed }); playToEnd(t); const s = summarize(t);
+    const you = t.teams.find((x) => x.isUser);
+    const esperado = s.perfeito ? 6 : s.isChampion ? 5 : !s.wasInPlayoffs ? 1 : { Final: 4, Semifinal: 3, Quartas: 2 }[you.outAt];
+    assert.equal(s.fase, esperado, `seed ${seed}`); vistas.add(s.fase);
+    assert.equal(s.saldo, you.rw - you.rl); assert.ok(Number.isInteger(s.saldo));
+    assert.equal(s.mapasPerdidos, you.mapsLostPlayoffs);
+    if (!s.wasInPlayoffs) assert.equal(s.mapasPerdidos, 0);
+  }
+  assert.ok(vistas.has(1) && vistas.has(2) && vistas.has(5), [...vistas].join(","));
+});

@@ -69,17 +69,21 @@ export async function fetchBoard(day, limit = 10, { fresh = false } = {}) {
 import { ico } from "./icons.js";
 /* A categoria do resultado, com ícone SVG (HTML pronto: só texto fixo). */
 export const tierHTML = (t) => ({ 4: ico("gem") + " Perfeito", 3: ico("trophy") + " Campeão", 2: "Playoffs", 1: "Suíço" }[t] ?? "");
+/* Até onde chegou (o 1º critério do ranking). Linha antiga sem fase cai na categoria. */
+export const faseHTML = (r) => ({ 6: ico("gem") + " Perfeito", 5: ico("trophy") + " Campeão", 4: "Vice", 3: "Semifinal", 2: "Quartas", 1: "Suíço" }[r.fase] ?? tierHTML(r.tier));
+const saldoTxt = (r) => (Number.isInteger(r.saldo) && r.fase ? ` · saldo ${r.saldo > 0 ? "+" : ""}${r.saldo}` : "");
 
 /* Itens compactos do Top 5 da home (uma linha cada). `esc`: nomes de outros jogadores são dado não confiável. */
 export function topFiveHTML(rows, esc) {
   const vagas = Array.from({ length: Math.max(0, 5 - rows.length) }, (_, i) => `<li class="vago"><b class="mono">#${rows.length + i + 1}</b><span class="t5-name">Vaga aberta</span><small>jogue o desafio</small></li>`);   // sempre 5 linhas: a altura não muda quando o ranking enche (sem salto de layout)
-  return rows.slice(0, 5).map((r) => `<li><b class="mono">#${r.rank}</b><span class="t5-name">${esc(r.team_name)}</span><small>${tierHTML(r.tier)} · ${r.wins}-${r.losses}</small></li>`).join("") + vagas.join("");
+  return rows.slice(0, 5).map((r) => `<li><b class="mono">#${r.rank}</b><span class="t5-name">${esc(r.team_name)}</span><small>${faseHTML(r)} · ${r.wins}-${r.losses}</small></li>`).join("") + vagas.join("");
 }
 
 /* `esc` vem do ui.js: nomes de outros jogadores são dado não confiável. */
+export { saldoTxt };
 export function boardHTML(rows, esc) {
   if (!rows || !rows.length) return `<p style="color:var(--dim); font-size:13px;">Ainda ninguém no ranking desta semana.</p>`;
   return rows.map((r) => `<div class="card row" style="padding:8px 12px;">
     <span><b class="mono">#${r.rank}</b> ${esc(r.team_name)}
-      <small style="color:var(--dim);"> · ${tierHTML(r.tier)} · ${r.wins}-${r.losses} · força ${r.forca}</small></span></div>`).join("");
+      <small style="color:var(--dim);"> · ${faseHTML(r)} · ${r.wins}-${r.losses}${saldoTxt(r)} · força ${r.forca}</small></span></div>`).join("");
 }

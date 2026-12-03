@@ -284,4 +284,7 @@ code{border-radius:6px;}
 .gsi-box{margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-md, 8px); background:var(--panel2);}
 .gsi-box p{margin:0 0 8px; font-size:13px; color:var(--dim);}
 .gsi-box [data-gsi]{min-height:44px; display:flex; justify-content:center;}
+.rk-criterio{margin:12px 0; font-size:13px; color:var(--dim);}
+.rk-criterio summary{cursor:pointer; font-weight:600; color:var(--link); min-height:44px; display:flex; align-items:center;}
+.rk-criterio ol{margin:4px 0 0; padding-left:20px;}
 .weekly-msg{margin:8px 0 0; font-size:13px; color:var(--text);}
