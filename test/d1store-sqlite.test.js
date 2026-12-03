@@ -84,24 +84,27 @@ test("count: UPSERT atômico soma por (dia, nome) e separa dias e nomes", async 
   assert.deepEqual(got, { "2026-11-26|cup_created": 2, "2026-11-26|daily_entry": 1, "2026-11-27|cup_created": 1 });
 });
 
-test("purge de verdade: apaga ranking > 90 dias, zera ip_hash de dias anteriores, apaga métricas e rate_limits antigos; resto intacto", async () => {
+test("purge de verdade: apaga ranking > 90 dias, zera ip_hash de semanas anteriores, apaga e-mail do pódio > 60 dias, apaga métricas e rate_limits antigos; resto intacto", async () => {
   const NOW = new Date("2026-11-26T15:00:00Z"), db = fakeD1(), s = d1Store(db);
   await s.insertEntry(entry({ day: "2026-08-27" })); await s.insertEntry(entry({ day: "2026-08-28", ip_hash: "velho" }));
-  await s.insertEntry(entry({ day: "2026-11-25", ip_hash: "ontem" })); await s.insertEntry(entry({ day: "2026-11-26", ip_hash: "hoje" }));
+  await s.insertEntry(entry({ day: "2026-11-16", ip_hash: "semana-passada" })); await s.insertEntry(entry({ day: "2026-11-23", ip_hash: "esta-semana" }));
+  await s.savePrize({ week: "2026-09-21", pos: 1, player_id: "p1", email: "a@x.com", claimed_at: "2026-09-28T10:00:00Z" });
+  await s.savePrize({ week: "2026-11-16", pos: 2, player_id: "p2", email: "b@x.com", claimed_at: "2026-11-23T10:00:00Z" });
   await s.count("2026-08-27", "x"); await s.count("2026-08-28", "x");
   const ins = db.sqlite.prepare("INSERT INTO rate_limits (key, n, created_at) VALUES (?, 1, ?)");
   ins.run("velha", "2026-11-26T12:59:59.000Z"); ins.run("nova", "2026-11-26T13:00:01.000Z");     // corte: agora - 2 h = 13:00:00Z
   const r = await runPurge(s, NOW);
-  assert.deepEqual(r, { entries_deleted: 1, ip_hashes_cleared: 2, metrics_deleted: 1, rate_limits_deleted: 1 });
+  assert.deepEqual(r, { entries_deleted: 1, ip_hashes_cleared: 2, metrics_deleted: 1, rate_limits_deleted: 1, prizes_deleted: 1 });
   const rows = db.sqlite.prepare("SELECT day, ip_hash FROM daily_entries ORDER BY day").all().map((x) => ({ ...x }));
-  assert.deepEqual(rows, [{ day: "2026-08-28", ip_hash: "" }, { day: "2026-11-25", ip_hash: "" }, { day: "2026-11-26", ip_hash: "hoje" }]);
+  assert.deepEqual(rows, [{ day: "2026-08-28", ip_hash: "" }, { day: "2026-11-16", ip_hash: "" }, { day: "2026-11-23", ip_hash: "esta-semana" }]);
+  assert.deepEqual(db.sqlite.prepare("SELECT email FROM premios").all().map((x) => x.email), ["b@x.com"], "e-mail do pódio some após 60 dias");
   assert.deepEqual(db.sqlite.prepare("SELECT key FROM rate_limits").all().map((x) => x.key), ["nova"]);
-  assert.deepEqual(await runPurge(s, NOW), { entries_deleted: 0, ip_hashes_cleared: 0, metrics_deleted: 0, rate_limits_deleted: 0 }, "idempotente");
+  assert.deepEqual(await runPurge(s, NOW), { entries_deleted: 0, ip_hashes_cleared: 0, metrics_deleted: 0, rate_limits_deleted: 0, prizes_deleted: 0 }, "idempotente");
 });
 
 test("o purge no SQLite e o do memoryStore dão as mesmas contagens para o mesmo cenário", async () => {
   const NOW = new Date("2026-11-26T15:00:00Z"), db = fakeD1(), a = d1Store(db), b = memoryStore();
-  for (const day of ["2026-05-01", "2026-08-27", "2026-08-28", "2026-11-25", "2026-11-26"]) { const e = entry({ day }); await a.insertEntry(e); await b.insertEntry({ ...e }); }
+  for (const day of ["2026-05-01", "2026-08-27", "2026-08-28", "2026-11-16", "2026-11-23"]) { const e = entry({ day }); await a.insertEntry(e); await b.insertEntry({ ...e }); }
   for (const day of ["2026-05-01", "2026-11-01"]) { await a.count(day, "n"); await b.count(day, "n"); }
   const ra = await runPurge(a, NOW), rb = await runPurge(b, NOW);
   assert.deepEqual(ra, rb);
@@ -185,4 +188,21 @@ test("rankOf: cada parte da contagem usa o índice idx_daily_rank (sem varrer o 
     const plano = db.sqlite.prepare("EXPLAIN QUERY PLAN SELECT 1 FROM daily_entries WHERE day = '2026-11-26' AND " + cond).all().map((r) => r.detail).join(" | ");
     assert.match(plano, /idx_daily_rank/, cond + " -> " + plano);
   }
+});
+
+test("semanal: entryOf acha a participação da conta; prêmio grava, atualiza e é igual no SQLite e no memoryStore", async () => {
+  const db = fakeD1(), a = d1Store(db), b = memoryStore();
+  const e = entry({ day: "2026-11-30", player_id: "conta1" });
+  await a.insertEntry(e); await b.insertEntry({ ...e });
+  for (const s of [a, b]) {
+    assert.equal((await s.entryOf("2026-11-30", "conta1")).team_name, e.team_name);
+    assert.equal(await s.entryOf("2026-11-30", "outra"), null);
+    assert.equal(await s.entryOf("2026-11-23", "conta1"), null);
+    assert.equal(await s.hasPrize("2026-11-23", "conta1"), false);
+    await s.savePrize({ week: "2026-11-23", pos: 2, player_id: "conta1", email: "a@x.com", claimed_at: "2026-12-01T10:00:00Z" });
+    await s.savePrize({ week: "2026-11-23", pos: 2, player_id: "conta1", email: "b@x.com", claimed_at: "2026-12-02T10:00:00Z" });
+    assert.equal(await s.hasPrize("2026-11-23", "conta1"), true);
+  }
+  assert.deepEqual(db.sqlite.prepare("SELECT week, pos, email FROM premios").all().map((x) => ({ ...x })), [{ week: "2026-11-23", pos: 2, email: "b@x.com" }]);
+  assert.deepEqual(b.prizes.map((p) => p.email), ["b@x.com"]);
 });

@@ -3,12 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStreams, pickRandomLineups } from "../site/js/engine.js";
-import { handle, memoryStore, seedForDay, dayOf, RANK_CAP } from "../worker/handler.js";
+import { handle, memoryStore, seedForWeek, weekOf, RANK_CAP } from "../worker/handler.js";
+import { FAKE, CLIENT_ID, tok } from "./fake-login.js";
 
-const env = { DAILY_SECRET: "segredo-de-teste-ALEATORIO-0123456789" };
-const NOW = new Date("2026-11-29T15:00:00Z"), DAY = dayOf(NOW);
-const uuid = () => crypto.randomUUID();
-const SEED = await seedForDay(DAY, env);
+const env = { DAILY_SECRET: "segredo-de-teste-ALEATORIO-0123456789", GOOGLE_CLIENT_ID: CLIENT_ID };
+const NOW = new Date("2026-11-29T15:00:00Z"), DAY = weekOf(NOW);
+const SEED = await seedForWeek(DAY, env);
 
 function honestDraft(seed) {
   const { draftRand } = createStreams(seed);
@@ -20,9 +20,9 @@ function honestDraft(seed) {
   }
   return draft;
 }
-const corpo = (over = {}) => JSON.stringify({ player_id: uuid(), team_name: "Falcons BR", style: "rush", draft: honestDraft(SEED), ...over });
+const corpo = (over = {}) => JSON.stringify({ id_token: tok(), team_name: "Falcons BR", style: "rush", draft: honestDraft(SEED), ...over });
 const post = (store, { headers = {}, body = corpo(), url = "http://x/api/v1/daily/entries" } = {}) =>
-  handle(new Request(url, { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4", ...headers }, body }), env, store, NOW);
+  handle(new Request(url, { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4", ...headers }, body }), env, store, NOW, FAKE);
 
 /* ------------------------------ F-01: a seed de um dia não revela a dos outros ------------------------------ */
 /* O ataque que funcionava com o hash de 32 bits antigo: inverter passo a passo o hash da seed pública (ela é o hash de
@@ -38,25 +38,25 @@ function preverComHashAntigo(seedPublica, diaConhecido, diaAlvo) {
 }
 
 test("F-01: conhecendo a seed de hoje NÃO dá para calcular a de outros dias (o ataque do hash invertível falha)", async () => {
-  const hoje = await seedForDay("2026-11-29", env);
+  const hoje = await seedForWeek("2026-11-29", env);
   let acertos = 0;
   for (const d of ["2026-11-30", "2026-12-01", "2026-12-25", "2027-01-01", "2026-01-01", "2026-11-28", "2027-03-15"]) {
-    if (preverComHashAntigo(hoje, "2026-11-29", d) === (await seedForDay(d, env))) acertos++;
+    if (preverComHashAntigo(hoje, "2026-11-29", d) === (await seedForWeek(d, env))) acertos++;
   }
   assert.equal(acertos, 0, "nenhuma previsão pode bater");
 });
 
 test("F-01: a seed continua estável no dia, muda de um dia para o outro, depende do segredo e é um inteiro de 32 bits", async () => {
-  const a = await seedForDay("2026-11-29", env);
-  assert.equal(a, await seedForDay("2026-11-29", env));
-  assert.notEqual(a, await seedForDay("2026-11-30", env));
-  assert.notEqual(a, await seedForDay("2026-11-29", { DAILY_SECRET: "outro-segredo-ALEATORIO-0123456789" }));
+  const a = await seedForWeek("2026-11-29", env);
+  assert.equal(a, await seedForWeek("2026-11-29", env));
+  assert.notEqual(a, await seedForWeek("2026-11-30", env));
+  assert.notEqual(a, await seedForWeek("2026-11-29", { DAILY_SECRET: "outro-segredo-ALEATORIO-0123456789" }));
   assert.ok(Number.isInteger(a) && a >= 0 && a <= 0xffffffff);
 });
 
 test("F-01: seeds de 365 dias seguidos não repetem e se espalham (sem padrão óbvio entre dias vizinhos)", async () => {
   const dias = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
-  const seeds = await Promise.all(dias.map((d) => seedForDay(d, env)));
+  const seeds = await Promise.all(dias.map((d) => seedForWeek(d, env)));
   assert.equal(new Set(seeds).size, 365);
   const diffs = seeds.slice(1).map((s, i) => (s - seeds[i] + 2 ** 32) % 2 ** 32);
   assert.ok(new Set(diffs).size > 360, "diferenças entre dias vizinhos não são constantes");
@@ -69,8 +69,8 @@ test("F-01: a seed do dia que o servidor anuncia é a mesma que ele usa para con
 });
 
 test("F-01: segredo ausente ou curto continua falhando fechado (500), agora também na seed", async () => {
-  await assert.rejects(seedForDay(DAY, {}), /DAILY_SECRET/);
-  await assert.rejects(seedForDay(DAY, { DAILY_SECRET: "curto" }), /DAILY_SECRET/);
+  await assert.rejects(seedForWeek(DAY, {}), /DAILY_SECRET/);
+  await assert.rejects(seedForWeek(DAY, { DAILY_SECRET: "curto" }), /DAILY_SECRET/);
 });
 
 /* ------------------------------ F-06: limite por rede e duplicata valem mesmo com requisições simultâneas ------------------------------ */
@@ -83,26 +83,26 @@ function lentoStore(ms = 5) {
   };
 }
 
-test("F-06: 30 envios simultâneos da mesma rede: só 5 entram, o resto leva 429", async () => {
+test("F-06: 30 envios simultâneos da mesma rede: só 10 entram, o resto leva 429", async () => {
   const store = lentoStore();
   const rs = await Promise.all(Array.from({ length: 30 }, () => post(store)));
   const status = rs.map((r) => r.status);
-  assert.equal(status.filter((s) => s === 201).length, 5, JSON.stringify(status));
-  assert.equal(status.filter((s) => s === 429).length, 25);
-  assert.equal(store.rows.length, 5);
+  assert.equal(status.filter((s) => s === 201).length, 10, JSON.stringify(status));
+  assert.equal(status.filter((s) => s === 429).length, 20);
+  assert.equal(store.rows.length, 10);
   assert.equal(rs.find((r) => r.status === 429).headers.get("retry-after"), "3600");
 });
 
 test("F-06: redes diferentes não disputam o mesmo limite", async () => {
   const store = lentoStore();
-  const rs = await Promise.all(Array.from({ length: 12 }, (_, i) => post(store, { headers: { "cf-connecting-ip": `7.7.7.${i % 2}` } })));
-  assert.equal(rs.filter((r) => r.status === 201).length, 10, "5 de cada rede");
+  const rs = await Promise.all(Array.from({ length: 24 }, (_, i) => post(store, { headers: { "cf-connecting-ip": `7.7.7.${i % 2}` } })));
+  assert.equal(rs.filter((r) => r.status === 201).length, 20, "10 de cada rede");
 });
 
 test("F-06b: dois envios simultâneos do MESMO jogador: um entra (201) e o outro vira 409, nunca 500", async () => {
   const store = lentoStore();
-  const mesmo = uuid();
-  const rs = await Promise.all([post(store, { body: corpo({ player_id: mesmo }) }), post(store, { body: corpo({ player_id: mesmo }) })]);
+  const mesmo = tok();
+  const rs = await Promise.all([post(store, { body: corpo({ id_token: mesmo }) }), post(store, { body: corpo({ id_token: mesmo }) })]);
   assert.deepEqual(rs.map((r) => r.status).sort(), [201, 409]);
   assert.equal(store.rows.length, 1);
   const dup = rs.find((r) => r.status === 409);

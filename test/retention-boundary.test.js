@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cutoffDay, runPurge, RETENTION_DAYS } from "../worker/retention.js";
-import { dayOf, secondsToNextDay, memoryStore } from "../worker/handler.js";
+import { dayOf, weekOf, previousWeek, secondsToNextWeek, secondsToNextDay, memoryStore } from "../worker/handler.js";
 
 test("dayOf: o dia vira à meia-noite de São Paulo (03:00Z), não à do UTC nem à da máquina", () => {
   assert.equal(dayOf(new Date("2026-11-26T02:59:59.999Z")), "2026-11-25");
@@ -38,21 +38,33 @@ const cron = /crons\s*=\s*\["(\d+) (\d+) \* \* \*"\]/.exec(readFileSync(new URL(
 const cronAt = (day) => new Date(`${day}T${String(cron[2]).padStart(2, "0")}:${String(cron[1]).padStart(2, "0")}:00Z`);
 const row = (day, ip = "h".repeat(64)) => ({ day, player_id: "p" + day, team_name: "T", ip_hash: ip });
 
-test("no horário REAL do cron, o hash de IP do dia anterior já é zerado e o do dia corrente fica", async () => {
+test("no horário REAL do cron de segunda, o hash de IP da semana que fechou já é zerado e o da semana nova fica", async () => {
   assert.ok(cron, "cron diário do wrangler.toml encontrado");
-  const at = cronAt("2026-11-27");                                  // dia UTC em que o cron roda
-  const dia = dayOf(at);
-  assert.equal(dia, "2026-11-27", "o cron não pode rodar antes da meia-noite de São Paulo, senão não zera o dia que acabou");
-  const s = memoryStore(); s.rows.push(row("2026-11-26"), row(dia));
+  const at = cronAt("2026-11-30");                                  // segunda-feira (UTC) em que o cron roda
+  const semana = weekOf(at);
+  assert.equal(semana, "2026-11-30", "o cron não pode rodar antes da meia-noite de São Paulo, senão não zera a semana que acabou");
+  const s = memoryStore(); s.rows.push(row("2026-11-23"), row(semana));
   await runPurge(s, at);
-  assert.equal(s.rows.find((r) => r.day === "2026-11-26").ip_hash, "");
-  assert.equal(s.rows.find((r) => r.day === dia).ip_hash.length, 64);
+  assert.equal(s.rows.find((r) => r.day === "2026-11-23").ip_hash, "");
+  assert.equal(s.rows.find((r) => r.day === semana).ip_hash.length, 64);
 });
 
-test("o mesmo job rodando 1 s ANTES da meia-noite de São Paulo ainda protege o limite do dia (não zera o dia corrente)", async () => {
-  const s = memoryStore(); s.rows.push(row("2026-11-26"));
-  await runPurge(s, new Date("2026-11-27T02:59:59Z"));
+test("o mesmo job rodando 1 s ANTES da virada da semana (domingo 23:59:59 em Brasília) ainda protege o limite da semana", async () => {
+  const s = memoryStore(); s.rows.push(row("2026-11-23"));
+  await runPurge(s, new Date("2026-11-30T02:59:59Z"));
   assert.equal(s.rows[0].ip_hash.length, 64);
+});
+
+test("weekOf: a semana é a segunda-feira, e vira segunda 00:00 de Brasília (03:00Z)", () => {
+  assert.equal(weekOf(new Date("2026-11-30T02:59:59Z")), "2026-11-23", "domingo 23:59:59 ainda é a semana anterior");
+  assert.equal(weekOf(new Date("2026-11-30T03:00:00Z")), "2026-11-30");
+  assert.equal(weekOf(new Date("2026-12-06T23:00:00Z")), "2026-11-30", "domingo à noite");
+  assert.equal(weekOf(new Date("2027-01-01T15:00:00Z")), "2026-12-28", "virada de ano");
+  assert.equal(weekOf(new Date("2028-03-01T15:00:00Z")), "2028-02-28", "ano bissexto");
+  assert.equal(previousWeek("2027-01-04"), "2026-12-28");
+  assert.equal(secondsToNextWeek(new Date("2026-11-30T03:00:00Z")), 7 * 86_400);
+  assert.equal(secondsToNextWeek(new Date("2026-12-07T02:59:59Z")), 1);
+  for (let h = 0; h < 24 * 8; h += 5) { const s = secondsToNextWeek(new Date(Date.UTC(2026, 10, 26, h, 13, 7))); assert.ok(s >= 1 && s <= 7 * 86_400, `h=${h}: ${s}`); }
 });
 
 test("fronteira dos 90 dias: o dia exatamente no corte fica; um dia antes sai; no cron real isso vale todos os dias do ano", async () => {
@@ -67,5 +79,5 @@ test("fronteira dos 90 dias: o dia exatamente no corte fica; um dia antes sai; n
 });
 
 test("runPurge sem relógio explícito usa a hora atual e não lança", async () => {
-  assert.deepEqual(Object.keys(await runPurge(memoryStore())).sort(), ["entries_deleted", "ip_hashes_cleared", "metrics_deleted", "rate_limits_deleted"]);
+  assert.deepEqual(Object.keys(await runPurge(memoryStore())).sort(), ["entries_deleted", "ip_hashes_cleared", "metrics_deleted", "prizes_deleted", "rate_limits_deleted"]);
 });
