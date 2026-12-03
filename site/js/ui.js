@@ -3,7 +3,7 @@
 import { ROLES } from "./data.js";
 import {
   newSeed, Draft, actionsToLog, resolveSquad, styleAdvice,
-  sanitizeTeamName, createTournament, advance, tournamentMvp, summarize,
+  sanitizeTeamName, createTournament, DESAFIO_REGRAS, advance, tournamentMvp, summarize,
 } from "./engine.js";
 import {
   SITE_URL, squadStrength, strengthHTML, styleCardHTML, ADVICE,
@@ -180,7 +180,7 @@ document.querySelectorAll(".style-opt").forEach((opt) => {
 
 $("btn-start").addEventListener("click", () => {
   const squad = resolveSquad(state.draft.picks); // mesma validação que o servidor fará
-  state.tournament = createTournament({ teamName: state.teamName, squad, style: state.style, seed: state.seed });
+  state.tournament = createTournament({ teamName: state.teamName, squad, style: state.style, seed: state.seed, regras: state.mode === "daily" ? DESAFIO_REGRAS : null });   // desafio = modo difícil (igual ao servidor)
   state.journey = [];
   showScreen("screen-sim");
   step();

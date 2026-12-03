@@ -15,7 +15,7 @@
  * Erros: application/problem+json (RFC 7807). */
 import {
   verifyDraft, resolveSquad, createTournament, playToEnd, summarize,
-  sanitizeTeamName, STYLES, MAX_REFRESHES,
+  sanitizeTeamName, STYLES, MAX_REFRESHES, DESAFIO_REGRAS,
 } from "../site/js/engine.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "../site/js/moderation.js";
 import { log } from "./log.js";
@@ -162,12 +162,13 @@ async function submitEntry(request, env, store, now, deps) {
   if (!(await store.hasStart(week, pid))) throw naoComecou();
 
   // Re-simulação autoritativa
-  const t = createTournament({ teamName, squad, style: body.style, seed });
+  const t = createTournament({ teamName, squad, style: body.style, seed, regras: DESAFIO_REGRAS });     // o desafio é o modo difícil
   playToEnd(t);
   const s = summarize(t);
   const entry = {
     day: week, player_id: pid, team_name: teamName, style: s.style, forca: s.forca,
     wins: s.wins, losses: s.losses, tier: tierOf(s), champion: s.isChampion ? 1 : 0, perfeito: s.perfeito ? 1 : 0,
+    fase: s.fase, saldo: s.saldo, mapas_perdidos: s.mapasPerdidos,
     squad_json: JSON.stringify(Object.fromEntries(Object.entries(squad).map(([r, p]) => [r, p.nick]))),
     ip_hash: ipHash, created_at: now.toISOString(),
   };
@@ -234,7 +235,7 @@ export async function handle(request, env, store, now = new Date(), deps = { ver
       const week = isWeek(pedida) ? weekOf(new Date(`${pedida}T12:00:00-03:00`)) : weekOf(now);      // qualquer dia da semana leva à segunda dela
       const limit = Math.min(50, Math.max(1, Number.parseInt(url.searchParams.get("limit") ?? "20", 10) || 20));
       const rows = await store.leaderboard(week, limit);
-      return json({ week, day: week, data: rows.map((r, i) => ({ rank: i + 1, team_name: r.team_name, style: r.style, forca: r.forca, wins: r.wins, losses: r.losses, tier: r.tier, champion: !!r.champion, perfeito: !!r.perfeito, squad: JSON.parse(r.squad_json) })) },
+      return json({ week, day: week, data: rows.map((r, i) => ({ rank: i + 1, team_name: r.team_name, style: r.style, forca: r.forca, wins: r.wins, losses: r.losses, tier: r.tier, fase: r.fase, saldo: r.saldo, mapas_perdidos: r.mapas_perdidos, champion: !!r.champion, perfeito: !!r.perfeito, squad: JSON.parse(r.squad_json) })) },
         200, { "cache-control": "public, max-age=30" });
     }
     throw new ApiError(404, "not-found", "Not found", "Recurso inexistente.");
@@ -245,8 +246,13 @@ export async function handle(request, env, store, now = new Date(), deps = { ver
   }
 }
 
-/* Ordem do ranking: melhor tier, mais vitórias, MENOR força (zebra vale mais), quem enviou antes. */
-export const ORDER = (a, b) => b.tier - a.tier || b.wins - a.wins || a.forca - b.forca || (a.created_at < b.created_at ? -1 : 1);
+/* Ordem do ranking do desafio (igual ao ORDER_SQL do D1):
+ *   1. até onde chegou (fase: perfeito > campeão > vice > semifinal > quartas > suíço);
+ *   2. campanha no suíço: mais vitórias e menos derrotas (3-0 > 3-1 > 3-2; entre eliminados, 2-3 > 1-3 > 0-3);
+ *   3. menos mapas perdidos nos playoffs;   4. maior saldo de rounds no Major inteiro;
+ *   5. lineup MAIS FRACA na frente (zebra vale mais);   6. quem enviou antes. */
+export const ORDER = (a, b) => (b.fase ?? 0) - (a.fase ?? 0) || b.wins - a.wins || a.losses - b.losses || (a.mapas_perdidos ?? 0) - (b.mapas_perdidos ?? 0)
+  || (b.saldo ?? 0) - (a.saldo ?? 0) || a.forca - b.forca || (a.created_at < b.created_at ? -1 : 1);
 
 /* Store em memória (testes e dev local). */
 export function memoryStore() {

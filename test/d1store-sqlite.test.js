@@ -34,7 +34,8 @@ function fakeD1() {
 let seq = 0;
 const entry = (over = {}) => ({
   day: "2026-11-26", player_id: `p${++seq}`, team_name: `T${seq}`, style: "aim", forca: 80, wins: 2, losses: 1, tier: 2,
-  champion: 0, perfeito: 0, squad_json: "{}", ip_hash: "h1", created_at: `2026-11-26T12:00:00.${String(seq).padStart(3, "0")}Z`, ...over,
+  champion: 0, perfeito: 0, squad_json: "{}", ip_hash: "h1", created_at: `2026-11-26T12:00:00.${String(seq).padStart(3, "0")}Z`,
+  fase: 2, saldo: 0, mapas_perdidos: 0, ...over,
 });
 
 test("insert + hasEntry + countByIp: chave (dia, jogador) e contagem por rede, por dia", async () => {
@@ -181,11 +182,12 @@ test("rankOf: nunca passa do teto (RANK_CAP + 1)", async () => {
   await sql.insertEntry(primeiro); assert.equal(await sql.rankOf("2026-11-26", primeiro), 1);
 });
 
-test("rankOf: cada parte da contagem usa o índice idx_daily_rank (sem varrer o dia inteiro)", () => {
-  const db = fakeD1();
-  for (const cond of ["tier > 2", "tier = 2 AND wins > 1", "tier = 2 AND wins = 1 AND forca < 70", "tier = 2 AND wins = 1 AND forca = 70 AND created_at < '2026'"]) {
+test("rankOf: cada parte da contagem usa o índice idx_daily_rank2 (sem varrer o dia inteiro)", () => {
+  const db = fakeD1(), eq = "fase = 2 AND wins = 3 AND losses = 1 AND mapas_perdidos = 2 AND saldo = 5";
+  for (const cond of ["fase > 2", "fase = 2 AND wins > 3", "fase = 2 AND wins = 3 AND losses < 1", "fase = 2 AND wins = 3 AND losses = 1 AND mapas_perdidos < 2",
+    "fase = 2 AND wins = 3 AND losses = 1 AND mapas_perdidos = 2 AND saldo > 5", eq + " AND forca < 70", eq + " AND forca = 70 AND created_at < '2026'"]) {
     const plano = db.sqlite.prepare("EXPLAIN QUERY PLAN SELECT 1 FROM daily_entries WHERE day = '2026-11-26' AND " + cond).all().map((r) => r.detail).join(" | ");
-    assert.match(plano, /idx_daily_rank/, cond + " -> " + plano);
+    assert.match(plano, /idx_daily_rank2/, cond + " -> " + plano);
   }
 });
 
@@ -198,4 +200,39 @@ test("semanal: entryOf acha a participação da conta, igual no SQLite e no memo
     assert.equal(await s.entryOf("2026-11-30", "outra"), null);
     assert.equal(await s.entryOf("2026-11-23", "conta1"), null);
   }
+});
+
+/* ------------------------------ ranking do desafio difícil (dez/2026) ------------------------------ */
+test("ranking novo: SQL e JS concordam em TODOS os critérios (fase, campanha, mapas perdidos, saldo, força, horário)", async () => {
+  const db = fakeD1(), s = d1Store(db), mem = memoryStore();
+  const rows = [];
+  for (const [fase, wins, losses] of [[6, 3, 0], [5, 3, 1], [5, 3, 0], [4, 3, 2], [2, 3, 0], [1, 2, 3], [1, 0, 3]])
+    for (const mapas_perdidos of [0, 2]) for (const saldo of [-4, 12]) for (const forca of [80, 80, 88]) rows.push(entry({ fase, wins, losses, mapas_perdidos, saldo, forca }));
+  rows.sort((a, b) => (a.player_id.charCodeAt(1) * 37 + a.player_id.length) % 11 - (b.player_id.charCodeAt(1) * 37 + b.player_id.length) % 11);
+  for (const r of rows) { await s.insertEntry(r); await mem.insertEntry(r); }
+  const sql = await s.leaderboard("2026-11-26", 200), js = await mem.leaderboard("2026-11-26", 200);
+  assert.deepEqual(sql.map((r) => r.player_id), js.map((r) => r.player_id));
+  for (const r of js.slice(0, 100)) assert.equal(await s.rankOf(r.day, r), await mem.rankOf(r.day, r), r.player_id);
+  const topo = js[0];
+  assert.deepEqual([topo.fase, topo.wins, topo.losses, topo.mapas_perdidos, topo.saldo, topo.forca], [6, 3, 0, 0, 12, 80], "perfeito, sem mapa perdido, maior saldo e lineup mais fraca");
+  const campeoes = js.filter((r) => r.fase === 5);
+  assert.ok(campeoes.findIndex((r) => r.losses === 1) > campeoes.findLastIndex((r) => r.losses === 0), "campeão 3-0 antes do campeão 3-1");
+  const suico = js.filter((r) => r.fase === 1);
+  assert.ok(suico.findIndex((r) => r.wins === 0) > suico.findLastIndex((r) => r.wins === 2), "eliminado 2-3 antes do 0-3");
+});
+
+test("migração 0002: banco antigo ganha as colunas, a fase sai da categoria antiga e o índice novo substitui o velho", () => {
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(`CREATE TABLE daily_entries (day TEXT NOT NULL, player_id TEXT NOT NULL, team_name TEXT NOT NULL, style TEXT NOT NULL, forca INTEGER NOT NULL,
+    wins INTEGER NOT NULL, losses INTEGER NOT NULL, tier INTEGER NOT NULL, champion INTEGER NOT NULL, perfeito INTEGER NOT NULL, squad_json TEXT NOT NULL,
+    ip_hash TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (day, player_id));
+    CREATE INDEX idx_daily_rank ON daily_entries (day, tier DESC, wins DESC, forca ASC, created_at ASC);`);
+  const ins = sqlite.prepare("INSERT INTO daily_entries VALUES ('2026-11-30', ?, 'T', 'rush', 80, 3, 0, ?, 0, 0, '{}', '', '2026-12-01')");
+  for (const [p, tier] of [["a", 4], ["b", 3], ["c", 2], ["d", 1]]) ins.run(p, tier);
+  sqlite.exec(readFileSync(new URL("../worker/migrations/0002-ranking-semanal.sql", import.meta.url), "utf8"));
+  assert.deepEqual(sqlite.prepare("SELECT player_id, fase, saldo, mapas_perdidos FROM daily_entries ORDER BY player_id").all().map((r) => ({ ...r })),
+    [{ player_id: "a", fase: 6, saldo: 0, mapas_perdidos: 0 }, { player_id: "b", fase: 5, saldo: 0, mapas_perdidos: 0 }, { player_id: "c", fase: 2, saldo: 0, mapas_perdidos: 0 }, { player_id: "d", fase: 1, saldo: 0, mapas_perdidos: 0 }]);
+  const idx = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'daily_entries'").all().map((r) => r.name);
+  assert.ok(idx.includes("idx_daily_rank2") && !idx.includes("idx_daily_rank"), idx.join(","));
+  sqlite.exec(SCHEMA);                                                                   // depois da migração, o schema.sql roda sem erro
 });

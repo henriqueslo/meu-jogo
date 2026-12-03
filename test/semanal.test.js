@@ -117,3 +117,16 @@ test("ranking: ?week= de qualquer dia leva à semana dele; o nome antigo /daily 
   assert.ok(!JSON.stringify(a).includes("player_id"), "o código do jogador não sai no ranking");
   assert.equal((await get("")).week, SEMANA);
 });
+
+test("o servidor simula o desafio no MODO DIFÍCIL e grava fase, saldo e mapas perdidos iguais aos do motor", async () => {
+  const { resolveSquad, verifyDraft, createTournament, playToEnd, summarize, DESAFIO_REGRAS } = await import("../site/js/engine.js");
+  store = memoryStore();
+  await req("/api/v1/weekly/start", { id_token: tok("C") });
+  assert.equal((await enviar("C")).status, 201);
+  const seed = await seedForWeek(SEMANA, env), squad = resolveSquad(verifyDraft(seed, await draftHonesto()));
+  const t = createTournament({ teamName: "Time C", squad, style: "rush", seed, regras: DESAFIO_REGRAS }); playToEnd(t); const s = summarize(t);
+  const [linhaGravada] = store.rows;
+  assert.deepEqual([linhaGravada.fase, linhaGravada.saldo, linhaGravada.mapas_perdidos, linhaGravada.wins, linhaGravada.losses], [s.fase, s.saldo, s.mapasPerdidos, s.wins, s.losses]);
+  const lb = await (await handle(new Request("http://x/api/v1/weekly/leaderboard"), env, store, NOW)).json();
+  assert.equal(lb.data[0].fase, s.fase); assert.equal(lb.data[0].saldo, s.saldo);
+});

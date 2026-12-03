@@ -1,8 +1,10 @@
 import { RANK_CAP } from "./rank.js";
 /* Persistência em Cloudflare D1. Só consultas parametrizadas (bind) — nunca concatenar SQL. */
-const COLS = "day, player_id, team_name, style, forca, wins, losses, tier, champion, perfeito, squad_json, ip_hash, created_at";
+const COLS = "day, player_id, team_name, style, forca, wins, losses, tier, champion, perfeito, squad_json, ip_hash, created_at, fase, saldo, mapas_perdidos";
 const UPSERT = "INSERT INTO metrics (day, name, n) VALUES (?1, ?2, ?3) ON CONFLICT(day, name) DO UPDATE SET n = n + ?3";
-const ORDER_SQL = "ORDER BY tier DESC, wins DESC, forca ASC, created_at ASC";
+/* Mesma ordem do ORDER em handler.js (critérios explicados lá). */
+const ORDER_SQL = "ORDER BY fase DESC, wins DESC, losses ASC, mapas_perdidos ASC, saldo DESC, forca ASC, created_at ASC";
+const extras = (e) => [e.fase ?? 0, e.saldo ?? 0, e.mapas_perdidos ?? 0];
 
 export function d1Store(db) {
   return {
@@ -14,17 +16,17 @@ export function d1Store(db) {
       return !!(await db.prepare("SELECT 1 AS x FROM daily_entries WHERE day = ?1 AND player_id = ?2").bind(day, playerId).first());
     },
     async insertEntry(e) {
-      await db.prepare(`INSERT INTO daily_entries (${COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)`)
-        .bind(e.day, e.player_id, e.team_name, e.style, e.forca, e.wins, e.losses, e.tier, e.champion, e.perfeito, e.squad_json, e.ip_hash, e.created_at).run();
+      await db.prepare(`INSERT INTO daily_entries (${COLS}) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)`)
+        .bind(e.day, e.player_id, e.team_name, e.style, e.forca, e.wins, e.losses, e.tier, e.champion, e.perfeito, e.squad_json, e.ip_hash, e.created_at, ...extras(e)).run();
     },
     /* Confere o limite por rede E grava numa só instrução (o SQLite executa uma instrução por vez): duas requisições
      * simultâneas não passam juntas do limite. "ok" | "limit" | "duplicate" (mesmo jogador no mesmo dia: chave primária). */
     async insertEntryLimited(e, max) {
       try {
         const r = await db.prepare(
-          `INSERT INTO daily_entries (${COLS}) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13
+          `INSERT INTO daily_entries (${COLS}) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?15,?16,?17
            WHERE (SELECT COUNT(*) FROM daily_entries WHERE day = ?1 AND ip_hash = ?12) < ?14`)
-          .bind(e.day, e.player_id, e.team_name, e.style, e.forca, e.wins, e.losses, e.tier, e.champion, e.perfeito, e.squad_json, e.ip_hash, e.created_at, max).run();
+          .bind(e.day, e.player_id, e.team_name, e.style, e.forca, e.wins, e.losses, e.tier, e.champion, e.perfeito, e.squad_json, e.ip_hash, e.created_at, max, ...extras(e)).run();
         return (r?.meta?.changes ?? 0) > 0 ? "ok" : "limit";
       } catch (err) {
         if (/UNIQUE constraint failed/i.test(String(err?.message ?? err))) return "duplicate";
@@ -37,12 +39,15 @@ export function d1Store(db) {
     async rankOf(day, e, cap = RANK_CAP) {
       const r = await db.prepare(
         `SELECT COUNT(*) AS n FROM (
-           SELECT 1 FROM daily_entries WHERE day = ?1 AND tier > ?2
-           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND tier = ?2 AND wins > ?3
-           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND tier = ?2 AND wins = ?3 AND forca < ?4
-           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND tier = ?2 AND wins = ?3 AND forca = ?4 AND created_at < ?5
-           LIMIT ?6)`)
-        .bind(day, e.tier, e.wins, e.forca, e.created_at, cap).first();
+           SELECT 1 FROM daily_entries WHERE day = ?1 AND fase > ?2
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND fase = ?2 AND wins > ?3
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND fase = ?2 AND wins = ?3 AND losses < ?4
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND fase = ?2 AND wins = ?3 AND losses = ?4 AND mapas_perdidos < ?5
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND fase = ?2 AND wins = ?3 AND losses = ?4 AND mapas_perdidos = ?5 AND saldo > ?6
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND fase = ?2 AND wins = ?3 AND losses = ?4 AND mapas_perdidos = ?5 AND saldo = ?6 AND forca < ?7
+           UNION ALL SELECT 1 FROM daily_entries WHERE day = ?1 AND fase = ?2 AND wins = ?3 AND losses = ?4 AND mapas_perdidos = ?5 AND saldo = ?6 AND forca = ?7 AND created_at < ?8
+           LIMIT ?9)`)
+        .bind(day, e.fase ?? 0, e.wins, e.losses, e.mapas_perdidos ?? 0, e.saldo ?? 0, e.forca, e.created_at, cap).first();
       return (r?.n ?? 0) + 1;
     },
     /* Tentativa da semana: registrada quando a conta começa o desafio (chave primária = uma por conta por semana). */

@@ -8,6 +8,17 @@ A coluna `day` guarda a **semana**: a data da segunda-feira (fuso `America/Sao_P
 `player_id` = `HMAC-SHA256(DAILY_SECRET, "pid|google|" + sub)` (128 bits em hex), onde `sub` é o número da conta Google do ID token. Linhas antigas (do desafio diário) têm um UUID do navegador.
 `weekly_starts(week, player_id, started_at)` — chave `(week, player_id)`: a tentativa da conta, registrada no `/start`; o envio exige que ela exista. Apagada quando a semana vira. (O hash de 32 bits do motor, `hashSeed`, é invertível e não é usado para isso.)
 
+## Regras e ordem do ranking (dez/2026)
+O desafio é o **modo difícil**: `createTournament({ ..., regras: DESAFIO_REGRAS })` (`site/js/engine.js`), com o campo formado pelos **15 times mais fortes** da história e **+2 de forma**. Cliente e servidor leem a mesma constante; o servidor re-simula.
+Ordem (`ORDER` em `worker/handler.js` = `ORDER_SQL` em `worker/d1store.js`, índice `idx_daily_rank2`):
+1. `fase` (6 perfeito · 5 campeão · 4 vice · 3 semifinal · 2 quartas · 1 suíço), maior primeiro;
+2. `wins` maior, depois `losses` menor (3-0 > 3-1 > 3-2; entre eliminados 2-3 > 1-3 > 0-3);
+3. `mapas_perdidos` nos playoffs, menor primeiro;
+4. `saldo` de rounds no Major inteiro, maior primeiro;
+5. `forca` menor primeiro (zebra vale mais);
+6. `created_at` (quem enviou antes).
+Banco que já existia: rodar uma vez `worker/migrations/0002-ranking-semanal.sql` (entradas antigas: `fase` vem do `tier`; quem foi aos playoffs fica como quartas).
+
 ## Endpoints
 | Método | Caminho | Descrição |
 |---|---|---|

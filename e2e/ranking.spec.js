@@ -69,3 +69,17 @@ test("sem rolagem lateral e texto legível em 320, 375 e 414", async ({ page }) 
     expect.soft(m.tiny, `${width}px: texto pequeno`).toEqual([]);
   }
 });
+
+test("modo difícil: cada linha diz até onde o time chegou (Vice, Semifinal…) e o saldo; a página explica o desempate", async ({ page }) => {
+  const r = (i, fase, wins, losses, saldo) => ({ rank: i, team_name: `T${i}`, style: "tatico", forca: 85, wins, losses, tier: fase >= 5 ? 3 : fase > 1 ? 2 : 1, fase, saldo, mapas_perdidos: 1, champion: fase >= 5, perfeito: fase === 6, squad: [] });
+  await api(page, { data: [r(1, 5, 3, 1, 31), r(2, 4, 3, 0, 18), r(3, 3, 3, 2, -2), r(4, 1, 2, 3, -15)] });
+  await page.goto("/ranking");
+  const itens = page.getByRole("list", { name: /Ranking/i }).getByRole("listitem");
+  await expect(itens.nth(0)).toContainText(/Campeão · 3-1 · saldo \+31/);
+  await expect(itens.nth(1)).toContainText(/Vice · 3-0 · saldo \+18/);
+  await expect(itens.nth(2)).toContainText(/Semifinal · 3-2 · saldo -2/);
+  await expect(itens.nth(3)).toContainText(/Suíço · 2-3 · saldo -15/);
+  await page.getByText("Como o ranking desempata").click();
+  await expect(page.getByText(/Menos mapas perdidos nos playoffs/)).toBeVisible();
+  await expect(page.getByText(/a zebra vale mais/)).toBeVisible();
+});

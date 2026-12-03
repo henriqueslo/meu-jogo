@@ -338,16 +338,27 @@ function recordMatchStats(t, teamA, teamB, res) {
 }
 
 /* -------------------------------- Torneio -------------------------------- */
-function makeAiTeam(t, lineup) {
+/* Regras do DESAFIO SEMANAL (o Modo rápido e o multiplayer não mudam): o campo é formado pelos `campo` times mais fortes
+ * da história e cada um chega ao Major com `forma` pontos a mais. Medido (1.200 drafts bem feitos, 2.400 ao acaso):
+ * quem drafta bem é campeão em ~7% das vezes e perfeito em ~0,2%; ao acaso, ~0,5% campeão. Mudar aqui muda o resultado
+ * de quem ainda vai jogar: cliente e servidor leem esta mesma constante (o servidor re-simula). */
+export const DESAFIO_REGRAS = Object.freeze({ campo: 15, forma: 2 });
+
+/* Rounds ganhos e perdidos de cada time no Major inteiro (o saldo desempata o ranking do desafio). Não consome sorteio. */
+function contaRounds(a, b, res) {
+  for (const m of res.maps) { a.rw += m.a; a.rl += m.b; b.rw += m.b; b.rl += m.a; }
+}
+
+function makeAiTeam(t, lineup, forma = 0) {
   return {
     id: lineup.id + "-ai" + (++t.aiCounter),
     // ano no nome: evita dois "Natus Vincere" indistinguíveis no mesmo torneio
     nome: `${lineup.time} ${lineup.ano}`,
-    forca: Math.round(lineup.jogadores.reduce((s, p) => s + p.forca, 0) / 5),
+    forca: Math.round(lineup.jogadores.reduce((s, p) => s + p.forca, 0) / 5) + forma,
     estilo: STYLES[Math.floor(t.rand() * STYLES.length)],
     isUser: false,
     jogadores: lineup.jogadores,
-    wins: 0, losses: 0, mapsLostPlayoffs: 0,
+    wins: 0, losses: 0, mapsLostPlayoffs: 0, rw: 0, rl: 0,
   };
 }
 
@@ -358,18 +369,20 @@ export function buildUserTeam({ teamName, squad, style }) {
     id: "you",
     nome: sanitizeTeamName(teamName) || "Seu time",
     forca, estilo: style, isUser: true,
-    wins: 0, losses: 0, mapsLostPlayoffs: 0,
+    wins: 0, losses: 0, mapsLostPlayoffs: 0, rw: 0, rl: 0,
     squad,
     jogadores: ROLES.map((r) => ({ nick: squad[r].nick, papel: r, pais: squad[r].pais || "" })),
   };
 }
 
-/* Cria o torneio. `squad` deve vir de resolveSquad() (dados confiáveis). */
-export function createTournament({ teamName, squad, style, seed }) {
+/* Cria o torneio. `squad` deve vir de resolveSquad() (dados confiáveis). `regras`: DESAFIO_REGRAS no desafio semanal; null no Modo rápido. */
+export function createTournament({ teamName, squad, style, seed, regras = null }) {
   const { simRand } = createStreams(seed);
   const t = { seed: seed >>> 0, rand: simRand, aiCounter: 0, playerStats: {}, phase: "swiss", roundNum: 1 };
   const you = buildUserTeam({ teamName, squad, style });
-  const pool = shuffle(LINEUPS, t.rand).slice(0, 15).map((l) => makeAiTeam(t, l));
+  const base = regras ? [...LINEUPS].sort((a, b) => b.forca - a.forca).slice(0, regras.campo) : LINEUPS;
+  const pool = shuffle(base, t.rand).slice(0, 15).map((l) => makeAiTeam(t, l, regras?.forma ?? 0));
+  t.regras = regras;
   t.teams = [you, ...pool];
   t.active = [...t.teams];
   t.qualified = [];
@@ -414,7 +427,7 @@ function runSwissRound(t) {
     for (let i = 0; i + 1 < arr.length; i += 2) {
       const a = arr[i], b = arr[i + 1];
       const res = simulateMatch(t.rand, a, b, bo);
-      recordMatchStats(t, a, b, res);
+      recordMatchStats(t, a, b, res); contaRounds(a, b, res);
       if (res.winner === a) { a.wins++; b.losses++; } else { b.wins++; a.losses++; }
       results.push({ a, b, res, bo });
     }
@@ -440,7 +453,7 @@ function runPlayoffRound(t, pairs, bo, stage) {
   for (let i = 0; i < pairs.length; i += 2) {
     const a = pairs[i], b = pairs[i + 1];
     const res = simulateMatch(t.rand, a, b, bo);
-    recordMatchStats(t, a, b, res);
+    recordMatchStats(t, a, b, res); contaRounds(a, b, res);
     // mapas perdidos nos playoffs: vale para o usuário (single) e para todos os humanos (campeonato)
     for (const [team, lostWhen] of [[a, "B"], [b, "A"]]) {
       if (team.isUser || team.isHuman) team.mapsLostPlayoffs += res.maps.filter((m) => m.winner === lostWhen).length;
@@ -497,6 +510,9 @@ export function tournamentMvp(t) {
   return arr.reduce((best, p) => (p.impact > best.impact ? p : best));
 }
 
+/* Até onde o time chegou, para o ranking do desafio: 6 perfeito · 5 campeão · 4 vice · 3 semifinal · 2 quartas · 1 suíço. */
+const FASE_DE_SAIDA = { Final: 4, Semifinal: 3, Quartas: 2 };
+
 /* Resumo canônico do resultado do usuário — o que um ranking/servidor guardaria. */
 export function summarize(t) {
   const you = t.teams.find((x) => x.isUser);
@@ -510,5 +526,8 @@ export function summarize(t) {
     wasInPlayoffs, isChampion, cleanPlayoffs,
     perfeito: isChampion && cleanSwiss && cleanPlayoffs,
     champion: t.champion.nome,
+    fase: isChampion ? (cleanSwiss && cleanPlayoffs ? 6 : 5) : wasInPlayoffs ? (FASE_DE_SAIDA[you.outAt] ?? 2) : 1,
+    saldo: you.rw - you.rl,
+    mapasPerdidos: you.mapsLostPlayoffs,
   };
 }

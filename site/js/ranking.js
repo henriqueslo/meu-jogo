@@ -1,6 +1,6 @@
 /* Página do ranking completo do Desafio semanal (o "Ver mais" da home). Só leitura: pede a semana, as 50 primeiras posições
  */
-import { fetchDaily, fetchBoard, tierHTML } from "./daily.js";
+import { fetchDaily, fetchBoard, faseHTML, saldoTxt } from "./daily.js";
 import { esc } from "./render.js";
 import { diaCurto } from "./share-text.js";
 
@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const FALHA = "Não foi possível carregar o ranking agora. Tente de novo em instantes.";
 
 const linha = (r) => `<li><b class="mono">#${r.rank}</b><span class="rk-name">${esc(r.team_name)}</span>
-  <small>${tierHTML(r.tier)} · ${r.wins}-${r.losses} · força ${r.forca}</small></li>`;
+  <small>${faseHTML(r)} · ${r.wins}-${r.losses}${saldoTxt(r)} · força ${r.forca}</small></li>`;
 /* Domingo da semana: até quando vale o ranking. */
 const domingo = (week) => new Date(Date.parse(`${week}T12:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
 
