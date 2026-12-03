@@ -18,7 +18,7 @@ test("modo rápido: abertura por desfecho, sequência do suíço, lineup e ender
 
 test("desafio semanal: tem a semana, a posição no ranking e o convite para o MESMO draft", () => {
   const t = dailyShare({ ...base, champion: true, day: "2026-12-01", rank: 3 });
-  assert.match(t, /DESAFIO SEMANAL · semana de 01\/12/); assert.match(t, /Estou em #3 no ranking da semana/); assert.match(t, /MESMO draft a semana toda/); assert.match(t, /top 3 ganha prêmio/);
+  assert.match(t, /DESAFIO SEMANAL · semana de 01\/12/); assert.match(t, /Estou em #3 no ranking da semana/); assert.match(t, /MESMO draft a semana toda/); assert.doesNotMatch(t, /prêmio/i);
   assert.ok(t.endsWith(URL_));
   assert.doesNotMatch(dailyShare({ ...base, day: "2026-12-01" }), /ranking da semana/, "sem posição enquanto não enviou ao ranking");
   assert.match(dailyShare({ ...base, day: "2026-12-01", rank: 101, capped: true }), /Além do #100/);

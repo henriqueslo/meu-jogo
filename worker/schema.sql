@@ -1,6 +1,6 @@
 -- Cloudflare D1. Aplicar com: wrangler d1 execute minhalineup --file=worker/schema.sql
 -- Não guarda IP (só hash com sal da semana). Do login com Google, só um código embaralhado (HMAC do número da conta).
--- Único dado pessoal: o e-mail de quem ficou no TOP 3 e pediu o prêmio (tabela premios, apagada após PRIZE_RETENTION_DAYS).
+-- Nenhum nome, foto ou e-mail é guardado.
 CREATE TABLE IF NOT EXISTS daily_entries (
   day         TEXT    NOT NULL,            -- a SEMANA: data da segunda-feira, YYYY-MM-DD (America/Sao_Paulo)
   player_id   TEXT    NOT NULL,            -- HMAC(segredo, conta Google) em hex; entradas antigas: UUID do navegador
@@ -34,14 +34,4 @@ CREATE TABLE IF NOT EXISTS metrics (
   name TEXT    NOT NULL,
   n    INTEGER NOT NULL,
   PRIMARY KEY (day, name)
-);
-
--- Desafio semanal: contato do TOP 3 que pediu o prêmio. Só quem está no pódio entra aqui; ninguém mais tem e-mail guardado.
-CREATE TABLE IF NOT EXISTS premios (
-  week       TEXT    NOT NULL,             -- segunda-feira da semana premiada
-  pos        INTEGER NOT NULL,             -- 1, 2 ou 3
-  player_id  TEXT    NOT NULL,
-  email      TEXT    NOT NULL,             -- verificado pelo Google
-  claimed_at TEXT    NOT NULL,
-  PRIMARY KEY (week, player_id)
 );

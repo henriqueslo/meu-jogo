@@ -44,10 +44,8 @@ export async function submitEntry({ teamName, style, draft, idToken }) {
   const r = await postJson("entries", { id_token: idToken, team_name: teamName, style, draft });
   return r.ok ? { ok: true, rank: r.rank, capped: !!r.rank_capped, entry: r.entry } : r;
 }
-/* A conta já jogou esta semana? Ficou no pódio da semana passada? (não grava nada) */
+/* A conta já jogou esta semana? (não grava nada) */
 export const minhaSituacao = (idToken) => postJson("me", { id_token: idToken });
-/* Top 3 da semana que fechou: registra o e-mail da conta para o contato do prêmio. */
-export const pedirPremio = (idToken) => postJson("prize", { id_token: idToken });
 
 /* `fresh`: ignora o cache do navegador (a API deixa a resposta 30 s em cache; quem acabou de enviar quer se ver já). */
 export async function fetchBoard(day, limit = 10, { fresh = false } = {}) {

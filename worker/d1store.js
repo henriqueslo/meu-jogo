@@ -48,14 +48,6 @@ export function d1Store(db) {
     async entryOf(day, playerId) {
       return (await db.prepare(`SELECT ${COLS} FROM daily_entries WHERE day = ?1 AND player_id = ?2`).bind(day, playerId).first()) ?? null;
     },
-    /* Prêmio da semana (só o top 3 que pediu): o e-mail é o contato da premiação. Pedir de novo só atualiza. */
-    async hasPrize(week, playerId) {
-      return !!(await db.prepare("SELECT 1 AS x FROM premios WHERE week = ?1 AND player_id = ?2").bind(week, playerId).first());
-    },
-    async savePrize(p) {
-      await db.prepare(`INSERT INTO premios (week, pos, player_id, email, claimed_at) VALUES (?1, ?2, ?3, ?4, ?5)
-        ON CONFLICT(week, player_id) DO UPDATE SET pos = ?2, email = ?4, claimed_at = ?5`).bind(p.week, p.pos, p.player_id, p.email, p.claimed_at).run();
-    },
     /* Contador diário de métricas (UPSERT atômico) somando `n`. */
     async count(day, name, n = 1) {
       await db.prepare(UPSERT).bind(day, name, n).run();
@@ -66,16 +58,15 @@ export function d1Store(db) {
       await db.batch(lista.map(([day, name, n]) => db.prepare(UPSERT).bind(day, name, n)));
     },
     /* Retenção (ver retention.js): tudo parametrizado; devolve quantas linhas cada passo afetou. */
-    async purge({ today, entriesBefore, metricsBefore, rateLimitsBefore, prizesBefore }) {
-      const [e, ip, m, r, p] = await db.batch([
+    async purge({ today, entriesBefore, metricsBefore, rateLimitsBefore }) {
+      const [e, ip, m, r] = await db.batch([
         db.prepare("DELETE FROM daily_entries WHERE day < ?1").bind(entriesBefore),
         db.prepare("UPDATE daily_entries SET ip_hash = '' WHERE day < ?1 AND ip_hash <> ''").bind(today),
         db.prepare("DELETE FROM metrics WHERE day < ?1").bind(metricsBefore),
         db.prepare("DELETE FROM rate_limits WHERE created_at < ?1").bind(rateLimitsBefore),
-        db.prepare("DELETE FROM premios WHERE week < ?1").bind(prizesBefore ?? ""),
       ]);
       const n = (x) => x?.meta?.changes ?? 0;
-      return { entries_deleted: n(e), ip_hashes_cleared: n(ip), metrics_deleted: n(m), rate_limits_deleted: n(r), prizes_deleted: n(p) };
+      return { entries_deleted: n(e), ip_hashes_cleared: n(ip), metrics_deleted: n(m), rate_limits_deleted: n(r) };
     },
     async ping() { return (await db.prepare("SELECT 1 AS ok").first())?.ok === 1; },
     async leaderboard(day, limit) {

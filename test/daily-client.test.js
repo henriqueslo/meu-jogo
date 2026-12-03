@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchBoard, topFiveHTML, fetchDaily, submitEntry, saoPauloDay, diaMudou, semanaDe, minhaSituacao, pedirPremio } from "../site/js/daily.js";
+import { fetchBoard, topFiveHTML, fetchDaily, submitEntry, saoPauloDay, diaMudou, semanaDe, minhaSituacao } from "../site/js/daily.js";
 
 /* fetch de mentira: guarda o que o cliente pediu. */
 function stubFetch(data = []) {
@@ -97,14 +97,13 @@ test("semanaDe: a semana é a segunda-feira (igual ao servidor) e diaMudou compa
   assert.equal(diaMudou({ day: "2026-11-30" }, new Date("2026-12-07T03:00:00Z")), true);
 });
 
-test("submitEntry, minhaSituacao e pedirPremio mandam o login (id_token) no corpo, nunca na URL", async () => {
+test("submitEntry e minhaSituacao mandam o login (id_token) no corpo, nunca na URL", async () => {
   const calls = [];
   globalThis.fetch = async (url, init) => { calls.push({ url: String(url), body: JSON.parse(init.body) }); return { ok: true, status: 200, json: async () => ({ week: "2026-11-30", submitted: false, pos: 2 }) }; };
   await submitEntry({ teamName: "T", style: "rush", draft: [], idToken: "tok:a" });
   assert.deepEqual(await minhaSituacao("tok:a"), { ok: true, status: 200, week: "2026-11-30", submitted: false, pos: 2 });
-  await pedirPremio("tok:a");
-  assert.deepEqual(calls.map((c) => c.url), ["/api/v1/weekly/entries", "/api/v1/weekly/me", "/api/v1/weekly/prize"]);
+  assert.deepEqual(calls.map((c) => c.url), ["/api/v1/weekly/entries", "/api/v1/weekly/me"]);
   for (const c of calls) { assert.equal(c.body.id_token, "tok:a"); assert.ok(!c.url.includes("tok")); }
   globalThis.fetch = async () => { throw new Error("offline"); };
-  assert.deepEqual(await pedirPremio("x"), { ok: false, status: 0, detail: "Sem conexão com o servidor.", slug: "" });
+  assert.deepEqual(await minhaSituacao("x"), { ok: false, status: 0, detail: "Sem conexão com o servidor.", slug: "" });
 });

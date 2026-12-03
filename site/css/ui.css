@@ -285,4 +285,3 @@ code{border-radius:6px;}
 .gsi-box p{margin:0 0 8px; font-size:13px; color:var(--dim);}
 .gsi-box [data-gsi]{min-height:44px; display:flex; justify-content:center;}
 .weekly-msg{margin:8px 0 0; font-size:13px; color:var(--text);}
-button.btn-link{background:none; border:0; padding:0; margin-top:4px; cursor:pointer; font-family:inherit; width:auto;}

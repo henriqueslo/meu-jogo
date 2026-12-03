@@ -1,4 +1,4 @@
-/* Desafio semanal com login do Google: uma participação por conta, sem cadastro, e o prêmio do top 3.
+/* Desafio semanal com login do Google: uma participação por conta, sem cadastro.
  * O script do Google só carrega quando a pessoa pede o desafio (privacidade); o token só vive na memória da página. */
 import { test, expect } from "@playwright/test";
 import { GamePage } from "./pages/game.js";
@@ -49,28 +49,16 @@ test("conta que já jogou nesta semana (em outro aparelho): avisa a posição e 
   await expect(cartao(page).getByRole("button", { name: /volta segunda/ })).toBeDisabled();
 });
 
-test("top 3 da semana passada: é avisado, resgata o prêmio (e-mail só vai no pedido) e depois pode jogar", async ({ page }) => {
-  const g = new GamePage(page); let pedidos = 0;
-  await g.stubOnlineApi({ google: { me: { week: "2026-11-26", submitted: false, podium: { week: "2026-11-16", pos: 2, claimed: false } } } });
-  await page.route("**/api/v1/weekly/prize", (r) => { pedidos++; r.fulfill({ json: { week: "2026-11-16", pos: 2 } }); });
-  await g.open(); await g.typeName("Time Teste");
-  await page.getByRole("button", { name: /Jogar o desafio/ }).click();
-  await expect(cartao(page).getByRole("status")).toContainText(/ficou em #2 na semana passada/);
-  expect(pedidos, "nada é enviado sem a pessoa pedir").toBe(0);
-  await cartao(page).getByRole("button", { name: /Resgatar prêmio/ }).click();
-  await expect(cartao(page).getByRole("status")).toContainText(/Prêmio registrado: você ficou em #2 na semana de 16\/11/);
-  expect(pedidos).toBe(1);
-  await cartao(page).getByRole("button", { name: /Jogar esta semana/ }).click();
-  await expect(page.getByText(/Escolha 1 de 5/)).toBeVisible();
-});
-
-test("fora do pódio: 'Resgatar prêmio' explica que nada foi guardado", async ({ page }) => {
+test("não há prêmio: nem botão de resgate nem promessa no cartão ou no ranking", async ({ page }) => {
   const g = new GamePage(page);
   await g.stubOnlineApi();
-  await page.route("**/api/v1/weekly/prize", (r) => r.fulfill({ status: 404, contentType: "application/problem+json", json: { type: "https://minhalineup.com/errors/not-on-podium", detail: "x" } }));
   await g.open();
-  await cartao(page).getByRole("button", { name: /Resgatar prêmio/ }).click();
-  await expect(cartao(page).getByRole("status")).toContainText(/não ficou no top 3 da semana passada\. Nada foi guardado/);
+  await expect(cartao(page)).toBeVisible();
+  await expect(cartao(page)).not.toContainText(/prêmio|top 3/i);
+  await expect(page.getByRole("button", { name: /Resgatar/ })).toHaveCount(0);
+  await page.goto("/ranking.html");
+  await expect(page.getByText(/Semana de/)).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/prêmio|pódio/i);
 });
 
 test("sem o login configurado no servidor: avisa no cartão em vez de travar", async ({ page }) => {

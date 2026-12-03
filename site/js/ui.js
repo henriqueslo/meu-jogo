@@ -12,7 +12,7 @@ import {
 import { shareResult, prepareShare } from "./share.js";
 import { iniciarTema } from "./theme.js";
 import { ico } from "./icons.js";
-import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML, diaMudou, minhaSituacao, pedirPremio } from "./daily.js";
+import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML, diaMudou, minhaSituacao } from "./daily.js";
 import { botaoGoogle } from "./google-login.js";
 import { esc, flagEmoji, slotHTML, draftSlotsHTML, papelNovo, offersHTML, lineupById } from "./render.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "./moderation.js";
@@ -148,7 +148,6 @@ function beginGame(mode = "free") {
 
 $("btn-begin").addEventListener("click", () => beginGame("free"));
 $("btn-daily").addEventListener("click", () => jogarSemanal());
-$("btn-prize").addEventListener("click", () => resgatarPremio());
 nameInput.addEventListener("input", () => { $("name-error").textContent = ""; });
 nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") beginGame("free"); });
 
@@ -465,10 +464,9 @@ async function entrarComGoogle(alvo, aviso) {
   finally { alvo.hidden = true; }
   return state.idToken;
 }
-let premioAvisado = false;
 const loginHome = () => entrarComGoogle($("weekly-login"), msgSemanal);
 
-/* "Jogar o desafio": nome válido → login → confere se a conta já jogou nesta semana (e se tem prêmio a resgatar) → joga. */
+/* "Jogar o desafio": nome válido → login → confere se a conta já jogou nesta semana → joga. */
 async function jogarSemanal() {
   if (!requireName({ online: true })) return;
   $("name-error").textContent = "";
@@ -482,23 +480,7 @@ async function jogarSemanal() {
     msgSemanal(`Esta conta já jogou o desafio desta semana${eu.rank ? ` (está em #${eu.rank})` : ""}. O próximo abre segunda.`);
     return;
   }
-  if (eu.podium && !eu.podium.claimed && !premioAvisado) {
-    premioAvisado = true;                                       // avisa uma vez; o próximo toque em "Jogar" já começa
-    msgSemanal(`Você ficou em #${eu.podium.pos} na semana passada! Toque em "Resgatar prêmio" para registrar o contato, ou jogue esta semana.`);
-    $("btn-daily").textContent = "Jogar esta semana";
-    return;
-  }
   beginGame("daily");
-}
-
-/* Prêmio do TOP 3 da semana que fechou: só aqui o e-mail da conta é enviado (e só fica guardado se ela estiver no pódio). */
-async function resgatarPremio() {
-  if (!state.daily) return;
-  msgSemanal("");
-  const token = await loginHome(); if (!token) return;
-  const r = await pedirPremio(token);
-  if (r.ok) { msgSemanal(`Prêmio registrado: você ficou em #${r.pos} na semana de ${diaCurto(r.week)}. Vamos falar com você pelo e-mail desta conta Google.`); $("btn-prize").hidden = true; }
-  else { if (r.status === 401) state.idToken = null; msgSemanal(r.status === 404 ? "Esta conta não ficou no top 3 da semana passada. Nada foi guardado." : `Não foi possível registrar: ${r.detail}`); }
 }
 
 /* O Desafio, o Top 5 e o Multiplayer só aparecem se a API responder; sem backend o Modo rápido segue normal. */

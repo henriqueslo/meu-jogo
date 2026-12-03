@@ -5,7 +5,7 @@
  *   2. o token vai junto com o envio ao ranking; aqui conferimos a assinatura com as chaves públicas do Google (RS256),
  *      o destinatário (aud = o nosso Client ID), o emissor e a validade;
  *   3. do token usamos só o `sub` (o número da conta), e mesmo assim só a forma embaralhada: playerIdOf() = HMAC(segredo, sub).
- *      Nome, foto e e-mail NÃO são guardados. A única exceção é o e-mail de quem ficou no TOP 3 e pediu o prêmio (handler.js).
+ *      Nome, foto e e-mail NÃO são guardados.
  *
  * Nada aqui depende de Cloudflare: o fetch das chaves pode ser trocado (testes). */
 

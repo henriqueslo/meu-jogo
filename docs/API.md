@@ -6,14 +6,13 @@ Base: mesma origem do site (`/api/v1`). JSON em UTF‑8. Erros em `application/p
 `daily_entries(day, player_id, team_name, style, forca, wins, losses, tier, champion, perfeito, squad_json, ip_hash, created_at)` — chave `(day, player_id)`. Ver `worker/schema.sql`.
 A coluna `day` guarda a **semana**: a data da segunda-feira (fuso `America/Sao_Paulo`). A semana vira **segunda 00:00 de Brasília**; o ranking fecha domingo 23:59. Seed da semana = 32 bits de `HMAC-SHA256(DAILY_SECRET, "seed|week|" + segunda)` (segredo só no servidor): conhecer a seed de uma semana não permite calcular a de outra.
 `player_id` = `HMAC-SHA256(DAILY_SECRET, "pid|google|" + sub)` (128 bits em hex), onde `sub` é o número da conta Google do ID token. Linhas antigas (do desafio diário) têm um UUID do navegador.
-`premios(week, pos, player_id, email, claimed_at)` — chave `(week, player_id)`: só o top 3 da semana fechada que pediu o prêmio. (O hash de 32 bits do motor, `hashSeed`, é invertível e não é usado para isso.)
+(O hash de 32 bits do motor, `hashSeed`, é invertível e não é usado para isso.)
 
 ## Endpoints
 | Método | Caminho | Descrição |
 |---|---|---|
 | GET | `/api/v1/weekly` | `{ week, day (= week), seed, max_refreshes, ends_at, google_client_id }` |
-| POST | `/api/v1/weekly/me` | Corpo `{ id_token }`. `{ week, submitted, rank?, podium?: { week, pos, claimed } }`. Não grava nada. |
-| POST | `/api/v1/weekly/prize` | Corpo `{ id_token }`. Só para o **top 3 da semana anterior**: grava o e-mail (verificado pelo Google) em `premios` e devolve `{ week, pos }`; qualquer outra conta recebe 404 e nada é gravado. |
+| POST | `/api/v1/weekly/me` | Corpo `{ id_token }`. `{ week, submitted, rank? }`. Não grava nada. |
 | POST | `/api/v1/weekly/entries` | Envia a participação. Corpo: `{ id_token, team_name, style, draft:[{refreshes, lineupId, nick} ×5] }`. **201** `{ entry, rank }` (`rank` vai só até **#100**: acima disso vem `rank: 101` e `rank_capped: true`, o que limita o custo de leitura do D1 por envio) |
 | GET | `/api/v1/weekly/leaderboard?week=YYYY-MM-DD&limit=1..50` (qualquer dia da semana serve; `day=` também é aceito) | `{ week, day, data:[{rank, team_name, style, forca, wins, losses, tier, champion, perfeito, squad}] }` |
 
@@ -31,18 +30,17 @@ Ranking: `tier` (4 perfeito · 3 campeão · 2 playoffs · 1 suíço) ↓, vitó
 | 400 | `invalid-json` | corpo não é JSON |
 | 404 / 405 | `not-found` / `method-not-allowed` | rota/método |
 | 401 | `login-required` | sem `id_token`, token inválido/expirado ou de outro site |
-| 404 | `not-on-podium` | `/prize` de uma conta fora do top 3 da semana anterior (nada é gravado) |
 | 409 | `already-submitted` | a mesma conta Google já jogou nesta semana (inclusive dois envios simultâneos: a chave primária decide e o perdedor recebe 409, nunca 500) |
 | 413 | `payload-too-large` | corpo > 8 KB |
 | 403 | `forbidden-origin` | o POST trouxe um `Origin` que não é o do próprio site (sem `Origin`, como curl, passa) |
 | 415 | `unsupported-media-type` | o tipo de mídia não é exatamente `application/json` (aceita `; charset=utf-8`; `text/plain; x=application/json` não vale) |
-| 422 | `validation-error` / `invalid-draft` / `email-unverified` | campo inválido / draft não confere com o desafio / o Google não confirmou o e-mail (prêmio) |
+| 422 | `validation-error` / `invalid-draft` | campo inválido / draft não confere com o desafio |
 | 429 | `rate-limited` | > 10 participações/semana por rede (`Retry-After`). Conferido e gravado numa instrução só (`INSERT ... SELECT ... WHERE COUNT < 10`): envios simultâneos não furam o limite |
 | 503 | `login-unavailable` | `GOOGLE_CLIENT_ID` não configurado |
 | 500 | `internal` | erro interno (sem detalhes) |
 
 ## Segurança e privacidade
-Sem cadastro: o login do Google só prova "uma pessoa, uma participação"; da conta fica só o HMAC do `sub`. E-mail só do top 3 que pediu o prêmio (apagado em 60 dias). IP nunca é gravado (só hash SHA‑256 com sal semanal). Consultas D1 sempre parametrizadas. Nomes: allowlist no servidor + escape no render. Respostas `no-store` (exceto leaderboard, 30 s).
+Sem cadastro: o login do Google só prova "uma pessoa, uma participação"; da conta fica só o HMAC do `sub` (nunca nome, foto ou e-mail). IP nunca é gravado (só hash SHA‑256 com sal semanal). Consultas D1 sempre parametrizadas. Nomes: allowlist no servidor + escape no render. Respostas `no-store` (exceto leaderboard, 30 s).
 
 ## Colocar no ar
 Ver `wrangler.toml` (criar D1, aplicar `schema.sql`, definir o segredo `DAILY_SECRET` e a variável `GOOGLE_CLIENT_ID`, `wrangler deploy`) e `docs/OPERACAO.md`. Sem a API, o Desafio semanal, o Top 5 e o Multiplayer simplesmente não aparecem (o Modo rápido segue igual).
@@ -137,7 +135,7 @@ O detalhe do motivo (qual termo) não é devolvido, para não ensinar a burlar a
 
 # Retenção e privacidade
 
-Um Cron Trigger diário (`[triggers] crons` em `wrangler.toml`) chama `scheduled()` → `runPurge()` (`worker/retention.js`): apaga entradas do ranking com mais de **90 dias**, zera `ip_hash` de semanas anteriores, apaga e-mails de `premios` com mais de **60 dias**, apaga `metrics` com mais de 90 dias e as linhas antigas de `rate_limits` (a tabela não é mais usada: os limites de salas vão para o Rate Limiting binding), e registra `purge_done` com as contagens. Salas de campeonato e de leilão expiram sozinhas após 1 h sem atividade. A Política de Privacidade (`site/privacidade.html`) descreve exatamente isso; `test/privacy.test.js` mantém texto e código alinhados.
+Um Cron Trigger diário (`[triggers] crons` em `wrangler.toml`) chama `scheduled()` → `runPurge()` (`worker/retention.js`): apaga entradas do ranking com mais de **90 dias**, zera `ip_hash` de semanas anteriores, apaga `metrics` com mais de 90 dias e as linhas antigas de `rate_limits` (a tabela não é mais usada: os limites de salas vão para o Rate Limiting binding), e registra `purge_done` com as contagens. Salas de campeonato e de leilão expiram sozinhas após 1 h sem atividade. A Política de Privacidade (`site/privacidade.html`) descreve exatamente isso; `test/privacy.test.js` mantém texto e código alinhados.
 
 ---
 

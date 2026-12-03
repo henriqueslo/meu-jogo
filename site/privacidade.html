@@ -22,7 +22,7 @@
   <p class="updated">Última atualização: 3 de dezembro de 2026</p>
 
   <div class="box">
-    <strong>Resumo:</strong> não há cadastro. O <strong>jogo livre</strong> roda inteiramente no seu dispositivo e não envia nada a nós. Campeonato e leilão não pedem login: enviamos só o <strong>nome de time</strong> e as suas escolhas. O <strong>Desafio semanal</strong> pede <strong>login com o Google</strong> apenas para garantir uma participação por pessoa: da sua conta guardamos só um <strong>código embaralhado</strong> (não guardamos nome, foto nem e-mail). A única exceção é o <strong>e-mail de quem ficou no top 3</strong> e pediu o prêmio, guardado para o contato da premiação e apagado em <strong>60 dias</strong>. Isso é dado pessoal pseudonimizado, e esta página explica o que fazemos com ele, por quanto tempo e como você pode pedir a remoção. Atualmente o site <strong>não exibe anúncios</strong> e não usa ferramentas de análise de terceiros.
+    <strong>Resumo:</strong> não há cadastro. O <strong>jogo livre</strong> roda inteiramente no seu dispositivo e não envia nada a nós. Campeonato e leilão não pedem login: enviamos só o <strong>nome de time</strong> e as suas escolhas. O <strong>Desafio semanal</strong> pede <strong>login com o Google</strong> apenas para garantir uma participação por pessoa: da sua conta guardamos só um <strong>código embaralhado</strong> (não guardamos nome, foto nem e-mail). Isso é dado pessoal pseudonimizado, e esta página explica o que fazemos com ele, por quanto tempo e como você pode pedir a remoção. Atualmente o site <strong>não exibe anúncios</strong> e não usa ferramentas de análise de terceiros.
   </div>
 
   <h2>Quem somos</h2>
@@ -33,7 +33,6 @@
     <thead><tr><th>Dado</th><th>Quando</th><th>Onde fica</th><th>Por quanto tempo</th></tr></thead>
     <tbody>
       <tr><td>Nome de time, jogadores escolhidos, estilo, resultado e código embaralhado da conta Google (não dá para voltar à conta)</td><td>Você participa do Desafio semanal</td><td>Servidor (banco de dados da Cloudflare)</td><td><strong>90 dias</strong>, depois é apagado automaticamente</td></tr>
-      <tr><td>E-mail da conta Google (verificado pelo Google)</td><td><strong>Só</strong> se você ficou no top 3 de uma semana e tocou em “Resgatar prêmio”</td><td>Servidor</td><td><strong>60 dias</strong>, depois é apagado automaticamente</td></tr>
       <tr><td>Hash irreversível do seu IP (com sal semanal)</td><td>Desafio semanal, para limitar abuso</td><td>Servidor</td><td>Só durante a semana do desafio; <strong>zerado quando a semana vira</strong></td></tr>
       <tr><td>Hash irreversível do seu IP</td><td>Criar sala, consultar uma sala ou entrar numa sala, para limitar abuso</td><td>Limitador de uso da Cloudflare (contador temporário; não fica no nosso banco)</td><td>Cerca de 1 minuto (janela de 1 minuto)</td></tr>
       <tr><td>Nome de time, escolhas e estilo</td><td>Você cria ou entra em um campeonato ou leilão</td><td>Memória e armazenamento temporário da sala (Cloudflare)</td><td>Apagado após <strong>1 hora</strong> sem atividade na sala</td></tr>
@@ -42,15 +41,15 @@
       <tr><td>Dados técnicos de acesso (como IP e navegador)</td><td>Qualquer visita ao site</td><td>Cloudflare (hospedagem e rede de distribuição)</td><td>Conforme a política da Cloudflare</td></tr>
     </tbody>
   </table></div>
-  <p>Não pedimos nem guardamos nome real, telefone, CPF, localização ou dados de pagamento, e só guardamos e-mail no caso do prêmio descrito acima. <strong>Não use dados pessoais no nome do time</strong>: ele pode ser visto por outras pessoas (veja abaixo).</p>
+  <p>Não pedimos nem guardamos nome real, e-mail, telefone, CPF, localização ou dados de pagamento. <strong>Não use dados pessoais no nome do time</strong>: ele pode ser visto por outras pessoas (veja abaixo).</p>
 
   <h2>Jogo livre</h2>
   <p>No jogo livre, o nome de time, as escolhas e os resultados existem apenas no seu navegador, durante a partida. Nada disso é enviado ao nosso servidor.</p>
 
   <h2>Desafio semanal e login com o Google (opcional)</h2>
-  <p>O Desafio semanal vale de segunda 00:00 a domingo 23:59 (horário de Brasília), e cada pessoa participa <strong>uma vez por semana</strong>. Para garantir isso sem cadastro, pedimos que você entre com a sua <strong>conta Google</strong>. O código do Google para o login só é carregado quando você pede para jogar o desafio (ou resgatar o prêmio); nos outros modos e no resto do site o Google não é contatado. Ao entrar, o Google nos entrega uma prova assinada do login (“ID token”), que fica <strong>só na memória da página</strong> (nada de cookie ou armazenamento) e é enviada junto com a sua participação. O servidor confere essa prova e guarda apenas um <strong>código embaralhado</strong> calculado a partir do número da sua conta e de um segredo do servidor: ele serve só para impedir a segunda participação na mesma semana, e com ele não é possível descobrir a sua conta, o seu nome ou o seu e-mail. <strong>Não guardamos nome, foto nem e-mail</strong> de quem participa.</p>
+  <p>O Desafio semanal vale de segunda 00:00 a domingo 23:59 (horário de Brasília), e cada pessoa participa <strong>uma vez por semana</strong>. Para garantir isso sem cadastro, pedimos que você entre com a sua <strong>conta Google</strong>. O código do Google para o login só é carregado quando você pede para jogar o desafio; nos outros modos e no resto do site o Google não é contatado. Ao entrar, o Google nos entrega uma prova assinada do login (“ID token”), que fica <strong>só na memória da página</strong> (nada de cookie ou armazenamento) e é enviada junto com a sua participação. O servidor confere essa prova e guarda apenas um <strong>código embaralhado</strong> calculado a partir do número da sua conta e de um segredo do servidor: ele serve só para impedir a segunda participação na mesma semana, e com ele não é possível descobrir a sua conta, o seu nome ou o seu e-mail. <strong>Não guardamos nome, foto nem e-mail</strong> de quem participa.</p>
   <p>Enviamos também o <strong>nome de time</strong> (que aparece <strong>publicamente</strong> no ranking da semana), os jogadores escolhidos e o estilo de jogo. O servidor refaz a simulação e calcula o resultado; você não envia o resultado. Não guardamos o seu endereço IP: usamos apenas um <em>hash</em> irreversível, com sal semanal, para limitar abuso, e esse hash é zerado quando a semana vira.</p>
-  <p><strong>Prêmio do top 3.</strong> Depois que a semana fecha, quem ficou entre os 3 primeiros pode tocar em “Resgatar prêmio” (entrando de novo com a mesma conta Google). Só então, e só se a conta estiver de fato no pódio, guardamos o <strong>e-mail da conta Google</strong> (que o próprio Google confirma), para entrar em contato sobre o prêmio. Se a conta não estiver no top 3, nada é guardado. Esse e-mail é usado somente para a premiação e é apagado automaticamente após <strong>60 dias</strong>. O Google trata o seu login conforme a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a>.</p>
+  <p>O Google trata o seu login conforme a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Política de Privacidade do Google</a>.</p>
 
   <h2>Campeonato e leilão (opcionais)</h2>
   <p>Ao criar ou entrar em uma sala, enviamos o <strong>nome de time</strong>, suas escolhas de jogadores e o estilo de jogo. <strong>O nome do seu time, seu elenco e o resultado ficam visíveis para as outras pessoas da mesma sala</strong>. A sala e seus dados são apagados automaticamente após 1 hora sem atividade. Para permitir que você volte à sala se a conexão cair, a página for recarregada ou a aba for fechada, guardamos no seu navegador um código aleatório de reconexão, o código da sala e o nome do time, por até 55 minutos (veja a próxima seção).</p>
@@ -82,14 +81,14 @@
   </ul>
 
   <h2>Outros serviços de terceiros</h2>
-  <p>As fontes tipográficas são servidas pelo próprio site: nenhuma requisição de fonte vai ao Google. O único serviço do Google usado é o <strong>login do Desafio semanal</strong> (Google Identity Services), e só quando você pede para jogar o desafio ou resgatar o prêmio. O site não usa Google Analytics nem outras ferramentas de análise de terceiros. A hospedagem e a rede de distribuição são da <strong>Cloudflare</strong>, que pode registrar dados técnicos de acesso (como endereço IP) para segurança, prevenção de abuso e funcionamento do serviço, e que pode usar cookies técnicos de segurança. A Cloudflare opera servidores em vários países; o tratamento pode, portanto, envolver <strong>transferência internacional de dados</strong>, nos termos da LGPD.</p>
+  <p>As fontes tipográficas são servidas pelo próprio site: nenhuma requisição de fonte vai ao Google. O único serviço do Google usado é o <strong>login do Desafio semanal</strong> (Google Identity Services), e só quando você pede para jogar o desafio. O site não usa Google Analytics nem outras ferramentas de análise de terceiros. A hospedagem e a rede de distribuição são da <strong>Cloudflare</strong>, que pode registrar dados técnicos de acesso (como endereço IP) para segurança, prevenção de abuso e funcionamento do serviço, e que pode usar cookies técnicos de segurança. A Cloudflare opera servidores em vários países; o tratamento pode, portanto, envolver <strong>transferência internacional de dados</strong>, nos termos da LGPD.</p>
 
   <h2>Compartilhamento de resultados</h2>
   <p>Ao usar o botão de compartilhar, o jogo gera uma imagem e um texto no seu próprio dispositivo e os entrega ao menu de compartilhamento do sistema operacional. A escolha de para onde enviar é inteiramente sua. Nenhuma cópia desse conteúdo é enviada para nós.</p>
 
   <h2>Para que usamos e em que base legal</h2>
   <ul>
-    <li><strong>Prestar o serviço que você pediu</strong> (ranking, salas, resultado, uma participação por pessoa no Desafio semanal e o contato do prêmio do top 3) — execução do serviço (LGPD, art. 7º, V);</li>
+    <li><strong>Prestar o serviço que você pediu</strong> (ranking, salas, resultado, uma participação por pessoa no Desafio semanal) — execução do serviço (LGPD, art. 7º, V);</li>
     <li><strong>Segurança, prevenção de abuso e estatísticas agregadas</strong> (limites de uso, contadores sem dados pessoais) — legítimo interesse (art. 7º, IX);</li>
     <li><strong>Anúncios personalizados</strong>, se um dia forem ativados — apenas com o seu consentimento (art. 7º, I), que você pode retirar quando quiser.</li>
   </ul>

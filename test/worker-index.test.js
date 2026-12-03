@@ -97,11 +97,11 @@ test("rota de sala não passa pelo handler do desafio (e rota do desafio não cr
   assert.equal(daily.status, 200); assert.equal(env.CUP.rooms.size, 0);
 });
 
-test("scheduled (cron): roda a retenção com os prazos da política (batch de 5 passos) e espera terminar via waitUntil", async () => {
+test("scheduled (cron): roda a retenção com os prazos da política (batch de 4 passos) e espera terminar via waitUntil", async () => {
   const env = mkEnv(), ctx = mkCtx(), lines = [], orig = console.log;
   console.log = (l) => lines.push(JSON.parse(l));
   try { await worker.scheduled({}, env, ctx); await ctx.settle(); } finally { console.log = orig; }
-  assert.deepEqual(env.DB.calls.filter((c) => c.batch).map((c) => c.batch), [5]);
+  assert.deepEqual(env.DB.calls.filter((c) => c.batch).map((c) => c.batch), [4]);
   const binds = env.DB.calls.filter((c) => c.args).map((c) => c.args[0]);
   assert.ok(binds.includes("2026-08-28"), "corte de 90 dias a partir de 2026-11-26");
   assert.ok(binds.includes("2026-11-23"), "ip_hash zera só semanas anteriores à corrente");

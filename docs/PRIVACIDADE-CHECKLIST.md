@@ -7,7 +7,6 @@
 | Dado | Finalidade | Base legal indicada na política | Local | Retenção | Onde no código |
 |---|---|---|---|---|---|
 | Nome de time, elenco, estilo, resultado, `player_id` (HMAC do número da conta Google com segredo do servidor) | Ranking do Desafio semanal; 1 participação por pessoa | Execução do serviço (art. 7º, V) | D1 `daily_entries` | **90 dias** (job diário) | `worker/handler.js`, `worker/google.js`, `worker/retention.js` |
-| E-mail da conta Google (verificado) | Contato do prêmio, **só** top 3 que pediu | Execução do serviço (art. 7º, V) | D1 `premios` | **60 dias** (job diário) | `handler.js` (`claimPrize`), `retention.js` |
 | ID token do Google (JWT) | Provar o login no envio | Execução do serviço | Só em memória (página e requisição); **nunca gravado** | — | `site/js/google-login.js`, `worker/google.js` |
 | Hash SHA-256 do IP (sal semanal) | Limitar abuso na semana | Legítimo interesse (art. 7º, IX) | D1 `daily_entries.ip_hash` | Zerado quando a semana vira | `handler.js`, `retention.js` |
 | Hash do IP (chave do limitador) | Limitar criação/consulta de salas | Legítimo interesse | Rate Limiting binding da Cloudflare (contador temporário) | ~1 minuto | `rooms-api.js`, `wrangler.toml` |
@@ -17,7 +16,7 @@
 | IP/UA nos logs da hospedagem | Segurança/CDN | (da Cloudflare) | Cloudflare | Política da Cloudflare | — |
 | `localStorage`/`sessionStorage` (`ml_*`) | Último nome do time (`ml_name`), tema claro/escuro (`ml_theme`), reentrada, identificador do Desafio | Execução do serviço | Navegador do usuário | Ver política (55 min a “até limpar”) | `site/js/session.js`, `net.js`, `daily.js` |
 
-Não coletamos: nome real, e-mail (exceto o do top 3 que pede o prêmio), telefone, CPF, localização, pagamento. Sem cookies próprios. Sem analytics de terceiros. Fontes servidas pelo próprio site. Anúncios **desligados**.
+Não coletamos: nome real, e-mail, telefone, CPF, localização, pagamento. Sem cookies próprios. Sem analytics de terceiros. Fontes servidas pelo próprio site. Anúncios **desligados**.
 
 ## 2. O que os testes garantem (CI)
 `test/privacy.test.js` falha se: uma chave `ml_*` do navegador deixar de estar na política; houver `document.cookie`; os prazos do texto (90 dias, 2 horas, 55 minutos, 1 hora) divergirem do código; o Cron de retenção sair da configuração; o texto de anúncios não bater com `ads-config.js`; a política voltar a citar Google Fonts como usado; ou o e-mail de contato divergir entre política, termos e sobre.

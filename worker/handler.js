@@ -2,15 +2,13 @@
  * então roda igual em teste (store em memória) e em produção (D1).
  *
  *   GET  /api/v1/weekly               -> { week, day, seed, ends_at, google_client_id }
- *   POST /api/v1/weekly/me            -> { week, submitted, rank?, podium? }     (com o login do Google)
+ *   POST /api/v1/weekly/me            -> { week, submitted, rank? }              (com o login do Google)
  *   POST /api/v1/weekly/entries       -> 201 { entry, rank }                     (com o login do Google)
  *   GET  /api/v1/weekly/leaderboard   -> { week, day, data:[...] }
- *   POST /api/v1/weekly/prize         -> { week, pos }                           (top 3 da semana que fechou)
  *   (/api/v1/daily* continua respondendo igual: é o nome antigo, para quem ainda tiver a página velha aberta.)
  *
  * A semana vira na SEGUNDA 00:00 de Brasília e o ranking fecha domingo 23:59. Cada conta Google participa UMA vez por semana.
- * Da conta guardamos só um código embaralhado (HMAC do número da conta), nunca nome, foto ou e-mail. O e-mail só é guardado
- * para quem ficou no TOP 3 e pediu o prêmio (é o contato da premiação); ver docs/PRIVACIDADE-CHECKLIST.md.
+ * Da conta guardamos só um código embaralhado (HMAC do número da conta), nunca nome, foto ou e-mail; ver docs/PRIVACIDADE-CHECKLIST.md.
  * O cliente NUNCA envia resultado: envia o log do draft; o servidor re-simula.
  * Erros: application/problem+json (RFC 7807). */
 import {
@@ -27,7 +25,6 @@ export { RANK_CAP };
 const MAX_BODY = 8192;                                     // o ID token do Google ocupa ~1-2 KB
 /* Uma conta = uma participação; o limite por rede só barra quem cria contas em massa (casas e repúblicas dividem a rede). */
 export const MAX_ENTRIES_PER_IP_PER_WEEK = 10;
-export const PODIUM = 3;
 const DAY_MS = 86_400_000, WEEK_MS = 7 * DAY_MS;
 const ERR = (s) => `https://minhalineup.com/errors/${s}`;
 
@@ -137,11 +134,6 @@ async function loginOf(body, env, now, deps) {
   return { pid: await playerIdOf(claims.sub, env), claims };
 }
 
-async function podiumOf(store, week, pid) {
-  const pos = (await store.leaderboard(week, PODIUM)).findIndex((r) => r.player_id === pid) + 1;
-  return pos > 0 ? pos : null;
-}
-
 async function submitEntry(request, env, store, now, deps) {
   if (!sameOrigin(request, new URL(request.url))) throw new ApiError(403, "forbidden-origin", "Forbidden", "Origem não permitida.");
   const body = await readJson(request);
@@ -185,33 +177,13 @@ async function submitEntry(request, env, store, now, deps) {
   return json({ entry: { ...pub, week: day, day, squad: JSON.parse(squad_json) }, rank, ...(rank > RANK_CAP ? { rank_capped: true } : {}) }, 201);
 }
 
-/* Situação da conta: já jogou esta semana? Ficou no pódio da semana que fechou (e já pediu o prêmio)? Não grava nada. */
+/* Situação da conta: já jogou esta semana (e em que posição está)? Não grava nada. */
 async function me(request, env, store, now, deps) {
   if (!sameOrigin(request, new URL(request.url))) throw new ApiError(403, "forbidden-origin", "Forbidden", "Origem não permitida.");
   const { pid } = await loginOf(await readJson(request), env, now, deps);
-  const week = weekOf(now), anterior = previousWeek(week);
+  const week = weekOf(now);
   const minha = await store.entryOf(week, pid);
-  const pos = await podiumOf(store, anterior, pid);
-  return json({
-    week, submitted: !!minha,
-    ...(minha ? { rank: await store.rankOf(week, minha, RANK_CAP) } : {}),
-    ...(pos ? { podium: { week: anterior, pos, claimed: await store.hasPrize(anterior, pid) } } : {}),
-  });
-}
-
-/* Prêmio: só o TOP 3 da semana que acabou de fechar. Para quem está no pódio guardamos o e-mail (verificado pelo Google) para
- * o contato da premiação; para qualquer outra conta NADA é gravado. */
-async function claimPrize(request, env, store, now, deps) {
-  if (!sameOrigin(request, new URL(request.url))) throw new ApiError(403, "forbidden-origin", "Forbidden", "Origem não permitida.");
-  const { pid, claims } = await loginOf(await readJson(request), env, now, deps);
-  const week = previousWeek(weekOf(now));
-  const pos = await podiumOf(store, week, pid);
-  if (!pos) throw new ApiError(404, "not-on-podium", "Not on podium", "Esta conta Google não ficou no top 3 da semana passada. Nada foi guardado.");
-  if (typeof claims.email !== "string" || claims.email_verified !== true || claims.email.length > 254) {
-    throw new ApiError(422, "email-unverified", "Email unverified", "O Google não confirmou o e-mail desta conta.");
-  }
-  await store.savePrize({ week, pos, player_id: pid, email: claims.email, claimed_at: now.toISOString() });
-  return json({ week, pos });
+  return json({ week, submitted: !!minha, ...(minha ? { rank: await store.rankOf(week, minha, RANK_CAP) } : {}) });
 }
 
 const ALIAS = (p) => p.replace(/^\/api\/v1\/daily(?=\/|$)/, "/api/v1/weekly");
@@ -238,7 +210,6 @@ export async function handle(request, env, store, now = new Date(), deps = { ver
     const soPost = (fn) => { if (request.method !== "POST") throw new ApiError(405, "method-not-allowed", "Method not allowed", "Use POST."); return fn(request, env, store, now, deps); };
     if (rota === "/api/v1/weekly/entries") return await soPost(submitEntry);
     if (rota === "/api/v1/weekly/me") return await soPost(me);
-    if (rota === "/api/v1/weekly/prize") return await soPost(claimPrize);
     if (rota === "/api/v1/weekly/leaderboard" && request.method === "GET") {
       const pedida = url.searchParams.get("week") ?? url.searchParams.get("day");
       const week = isWeek(pedida) ? weekOf(new Date(`${pedida}T12:00:00-03:00`)) : weekOf(now);      // qualquer dia da semana leva à segunda dela
@@ -267,16 +238,14 @@ export function memoryStore() {
     async count(day, name, n = 1) { const k = day + "|" + name; this.counts.set(k, (this.counts.get(k) ?? 0) + n); },
     async countMany(lista) { for (const [day, name, n] of lista) await this.count(day, name, n); },
     async ping() { return true; },
-    async purge({ today, entriesBefore, metricsBefore, prizesBefore = "" }) {
+    async purge({ today, entriesBefore, metricsBefore }) {
       const before = this.rows.length;
-      const premiosAntes = this.prizes.length;
-      this.prizes = this.prizes.filter((p) => p.week >= prizesBefore);
       for (let i = this.rows.length - 1; i >= 0; i--) if (this.rows[i].day < entriesBefore) this.rows.splice(i, 1);
       let cleared = 0;
       for (const r of this.rows) if (r.day < today && r.ip_hash) { r.ip_hash = ""; cleared++; }
       let metrics = 0;
       for (const k of [...this.counts.keys()]) if (k.split("|")[0] < metricsBefore) { this.counts.delete(k); metrics++; }
-      return { entries_deleted: before - this.rows.length, ip_hashes_cleared: cleared, metrics_deleted: metrics, rate_limits_deleted: 0, prizes_deleted: premiosAntes - this.prizes.length };
+      return { entries_deleted: before - this.rows.length, ip_hashes_cleared: cleared, metrics_deleted: metrics, rate_limits_deleted: 0 };
     },
     async countByIp(day, h) { return rows.filter((r) => r.day === day && r.ip_hash === h).length; },
     async hasEntry(day, id) { return rows.some((r) => r.day === day && r.player_id === id); },
@@ -288,9 +257,6 @@ export function memoryStore() {
       rows.push(e); return "ok";
     },
     async entryOf(day, id) { return rows.find((r) => r.day === day && r.player_id === id) ?? null; },
-    prizes: [],
-    async hasPrize(week, id) { return this.prizes.some((p) => p.week === week && p.player_id === id); },
-    async savePrize(p) { const i = this.prizes.findIndex((x) => x.week === p.week && x.player_id === p.player_id); if (i >= 0) this.prizes[i] = p; else this.prizes.push(p); },
     async rankOf(day, e, cap = RANK_CAP) { return Math.min(cap + 1, rows.filter((r) => r.day === day).sort(ORDER).findIndex((r) => r === e) + 1); },
     async leaderboard(day, limit) { return rows.filter((r) => r.day === day).sort(ORDER).slice(0, limit); },
   };

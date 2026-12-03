@@ -31,7 +31,7 @@ export function dailyShare({ team, wins, losses, perfeito, champion, playoffs, l
   else if (champion) abertura = `🏆 ${team} foi CAMPEÃO no desafio da semana!`;
   else if (playoffs) abertura = `🎯 ${team} chegou aos playoffs no desafio da semana.`;
   else abertura = `❌ ${team} caiu na Primeira Fase (${wins}-${losses}) no desafio da semana.`;
-  return `${topo}\n${abertura}${posicao}\n\n${linhaSuico(wins, losses)}\nLineUp: ${nicks(lineup)}\n\nTodo mundo recebe o MESMO draft a semana toda, e o top 3 ganha prêmio. Consegue me superar?${rodape(url, "Jogue o desafio")}`;
+  return `${topo}\n${abertura}${posicao}\n\n${linhaSuico(wins, losses)}\nLineUp: ${nicks(lineup)}\n\nTodo mundo recebe o MESMO draft a semana toda. Consegue me superar?${rodape(url, "Jogue o desafio")}`;
 }
 
 /* ------------------------------ salas: campeonato e leilão ------------------------------ */

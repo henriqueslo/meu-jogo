@@ -145,18 +145,10 @@ Limites que importam (confira os valores atuais em developers.cloudflare.com): W
 - **Worker:** o cache de borda **não** reduz a cota de requisições (o Worker roda a cada chamada de `/api/*`); reduz só as leituras do D1. Abrir a home faz 2 chamadas (`/daily`, com cache de até 60 s sem atravessar a meia-noite, e o ranking, com 30 s). Voltar à home não repete o pedido do ranking dentro de 30 s, a não ser logo depois de enviar o desafio.
 - A tabela `rate_limits` ficou sem uso. Quando quiser, apague-a: `wrangler d1 execute minhalineup --remote --command "DROP TABLE IF EXISTS rate_limits"` (e tire o passo dela de `worker/retention.js`).
 
-## Desafio semanal: login com Google e prêmio do top 3
+## Desafio semanal: login com Google
 
 **Configurar o login (uma vez).** No Google Cloud Console (APIs e serviços → Credenciais) crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* e cadastre em **Origens JavaScript autorizadas**: `https://minhalineup.com` (e `http://localhost:8787` se quiser testar com `wrangler dev`). Não é preciso URI de redirecionamento nem segredo do cliente: o site só usa o botão de login e o servidor só confere o ID token. A tela de consentimento pede só os escopos básicos (`openid`, `email`, `profile`).
 O Client ID **não é segredo** (vai para o navegador): fica em `wrangler.toml` → `[vars] GOOGLE_CLIENT_ID`. Sem ele, o desafio continua visível, mas o cartão avisa que o login não está disponível e a API responde 503 nos envios.
-
-**Tabela nova (uma vez):** `npx wrangler d1 execute minhalineup --remote --file=worker/schema.sql` (só cria `premios`; o resto já existe, tudo é `IF NOT EXISTS`).
-
-**Ver os ganhadores de uma semana** (depois que eles tocam em “Resgatar prêmio”; troque a data pela segunda-feira da semana):
-```
-npx wrangler d1 execute minhalineup --remote --command "SELECT week, pos, email, claimed_at FROM premios WHERE week = '2026-11-30' ORDER BY pos"
-```
-Os e-mails são apagados sozinhos depois de **60 dias** (`PRIZE_RETENTION_DAYS` em `worker/retention.js`). Para ver o pódio mesmo antes do resgate: `/ranking` mostra o “Pódio da semana passada”.
 
 ## Girar o segredo do Desafio (`DAILY_SECRET`)
 
