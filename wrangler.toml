@@ -71,4 +71,4 @@ crons = ["17 3 * * *"]
 # Login com Google do Desafio semanal (docs/OPERACAO.md). O Client ID NAO e segredo: ele vai para o navegador.
 # Vazio = o desafio avisa que o login nao esta disponivel e a API recusa os envios (503).
 [vars]
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "126390743803-7jtim2kaas4f71detsedeqn80f8d018b.apps.googleusercontent.com"
