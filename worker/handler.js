@@ -2,12 +2,14 @@
  * então roda igual em teste (store em memória) e em produção (D1).
  *
  *   GET  /api/v1/weekly               -> { week, day, seed, ends_at, google_client_id }
- *   POST /api/v1/weekly/me            -> { week, submitted, rank? }              (com o login do Google)
+ *   POST /api/v1/weekly/me            -> { week, started, submitted, rank? }     (com o login do Google)
+ *   POST /api/v1/weekly/start         -> 201 { week, started_at }                (registra a tentativa: começou, vale)
  *   POST /api/v1/weekly/entries       -> 201 { entry, rank }                     (com o login do Google)
  *   GET  /api/v1/weekly/leaderboard   -> { week, day, data:[...] }
  *   (/api/v1/daily* continua respondendo igual: é o nome antigo, para quem ainda tiver a página velha aberta.)
  *
- * A semana vira na SEGUNDA 00:00 de Brasília e o ranking fecha domingo 23:59. Cada conta Google participa UMA vez por semana.
+ * A semana vira na SEGUNDA 00:00 de Brasília e o ranking fecha domingo 23:59. Cada conta Google participa UMA vez por semana:
+ * a tentativa fica registrada na conta quando o desafio COMEÇA (/start), e só a conta que começou pode enviar o resultado.
  * Da conta guardamos só um código embaralhado (HMAC do número da conta), nunca nome, foto ou e-mail; ver docs/PRIVACIDADE-CHECKLIST.md.
  * O cliente NUNCA envia resultado: envia o log do draft; o servidor re-simula.
  * Erros: application/problem+json (RFC 7807). */
@@ -157,6 +159,7 @@ async function submitEntry(request, env, store, now, deps) {
   // Estas duas leituras só evitam a simulação (cara) de quem já não pode entrar; quem decide de verdade é a gravação abaixo.
   if ((await store.countByIp(week, ipHash)) >= MAX_ENTRIES_PER_IP_PER_WEEK) throw limite();
   if (await store.hasEntry(week, pid)) throw jaParticipou();
+  if (!(await store.hasStart(week, pid))) throw naoComecou();
 
   // Re-simulação autoritativa
   const t = createTournament({ teamName, squad, style: body.style, seed });
@@ -177,13 +180,28 @@ async function submitEntry(request, env, store, now, deps) {
   return json({ entry: { ...pub, week: day, day, squad: JSON.parse(squad_json) }, rank, ...(rank > RANK_CAP ? { rank_capped: true } : {}) }, 201);
 }
 
-/* Situação da conta: já jogou esta semana (e em que posição está)? Não grava nada. */
+const naoComecou = () => new ApiError(409, "not-started", "Not started", "Esta conta Google não começou o desafio desta semana. Entre com a mesma conta que começou.");
+
+/* Começar o desafio: registra a tentativa da conta nesta semana. Depois disso não dá para recomeçar (o que foi, foi). */
+async function startWeekly(request, env, store, now, deps) {
+  if (!sameOrigin(request, new URL(request.url))) throw new ApiError(403, "forbidden-origin", "Forbidden", "Origem não permitida.");
+  const { pid } = await loginOf(await readJson(request), env, now, deps);
+  const week = weekOf(now);
+  if (await store.hasEntry(week, pid)) throw new ApiError(409, "already-submitted", "Already submitted", "Esta conta Google já participou do desafio desta semana.");
+  const startedAt = now.toISOString();
+  if ((await store.markStart(week, pid, startedAt)) === "duplicate") {
+    throw new ApiError(409, "already-started", "Already started", "Esta conta Google já começou o desafio desta semana. Cada conta tem uma tentativa.");
+  }
+  return json({ week, started_at: startedAt }, 201);
+}
+
+/* Situação da conta: já começou / já enviou esta semana (e em que posição está)? Não grava nada. */
 async function me(request, env, store, now, deps) {
   if (!sameOrigin(request, new URL(request.url))) throw new ApiError(403, "forbidden-origin", "Forbidden", "Origem não permitida.");
   const { pid } = await loginOf(await readJson(request), env, now, deps);
   const week = weekOf(now);
   const minha = await store.entryOf(week, pid);
-  return json({ week, submitted: !!minha, ...(minha ? { rank: await store.rankOf(week, minha, RANK_CAP) } : {}) });
+  return json({ week, started: !!minha || await store.hasStart(week, pid), submitted: !!minha, ...(minha ? { rank: await store.rankOf(week, minha, RANK_CAP) } : {}) });
 }
 
 const ALIAS = (p) => p.replace(/^\/api\/v1\/daily(?=\/|$)/, "/api/v1/weekly");
@@ -210,6 +228,7 @@ export async function handle(request, env, store, now = new Date(), deps = { ver
     const soPost = (fn) => { if (request.method !== "POST") throw new ApiError(405, "method-not-allowed", "Method not allowed", "Use POST."); return fn(request, env, store, now, deps); };
     if (rota === "/api/v1/weekly/entries") return await soPost(submitEntry);
     if (rota === "/api/v1/weekly/me") return await soPost(me);
+    if (rota === "/api/v1/weekly/start") return await soPost(startWeekly);
     if (rota === "/api/v1/weekly/leaderboard" && request.method === "GET") {
       const pedida = url.searchParams.get("week") ?? url.searchParams.get("day");
       const week = isWeek(pedida) ? weekOf(new Date(`${pedida}T12:00:00-03:00`)) : weekOf(now);      // qualquer dia da semana leva à segunda dela
@@ -240,12 +259,14 @@ export function memoryStore() {
     async ping() { return true; },
     async purge({ today, entriesBefore, metricsBefore }) {
       const before = this.rows.length;
+      let starts = 0;
+      for (const k of [...this.starts.keys()]) if (k.split("|")[0] < today) { this.starts.delete(k); starts++; }
       for (let i = this.rows.length - 1; i >= 0; i--) if (this.rows[i].day < entriesBefore) this.rows.splice(i, 1);
       let cleared = 0;
       for (const r of this.rows) if (r.day < today && r.ip_hash) { r.ip_hash = ""; cleared++; }
       let metrics = 0;
       for (const k of [...this.counts.keys()]) if (k.split("|")[0] < metricsBefore) { this.counts.delete(k); metrics++; }
-      return { entries_deleted: before - this.rows.length, ip_hashes_cleared: cleared, metrics_deleted: metrics, rate_limits_deleted: 0 };
+      return { entries_deleted: before - this.rows.length, ip_hashes_cleared: cleared, metrics_deleted: metrics, rate_limits_deleted: 0, starts_deleted: starts };
     },
     async countByIp(day, h) { return rows.filter((r) => r.day === day && r.ip_hash === h).length; },
     async hasEntry(day, id) { return rows.some((r) => r.day === day && r.player_id === id); },
@@ -256,6 +277,9 @@ export function memoryStore() {
       if (rows.some((r) => r.day === e.day && r.player_id === e.player_id)) return "duplicate";
       rows.push(e); return "ok";
     },
+    starts: new Map(),
+    async hasStart(week, id) { return this.starts.has(week + "|" + id); },
+    async markStart(week, id, at) { const k = week + "|" + id; if (this.starts.has(k)) return "duplicate"; this.starts.set(k, at); return "ok"; },
     async entryOf(day, id) { return rows.find((r) => r.day === day && r.player_id === id) ?? null; },
     async rankOf(day, e, cap = RANK_CAP) { return Math.min(cap + 1, rows.filter((r) => r.day === day).sort(ORDER).findIndex((r) => r === e) + 1); },
     async leaderboard(day, limit) { return rows.filter((r) => r.day === day).sort(ORDER).slice(0, limit); },

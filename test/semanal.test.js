@@ -2,7 +2,8 @@
  * Promessa de privacidade: da conta Google só fica o código embaralhado; nada de nome, foto ou e-mail. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { handle, memoryStore, playerIdOf, previousWeek, weekOf } from "../worker/handler.js";
+import { handle, memoryStore, playerIdOf, previousWeek, weekOf, seedForWeek } from "../worker/handler.js";
+import { createStreams, pickRandomLineups } from "../site/js/engine.js";
 import { FAKE, CLIENT_ID, tok } from "./fake-login.js";
 
 const env = { DAILY_SECRET: "segredo-de-teste-ALEATORIO-0123456789", GOOGLE_CLIENT_ID: CLIENT_ID };
@@ -30,14 +31,66 @@ test("o código do jogador vem da conta e do segredo: estável, diferente por co
 test("/me: diz se a conta já jogou esta semana (e a posição), sem gravar nada; a semana passada não conta", async () => {
   await semanaPassada();
   const antes = await (await req("/api/v1/weekly/me", { id_token: tok("ouro") })).json();
-  assert.deepEqual(antes, { week: SEMANA, submitted: false });
+  assert.deepEqual(antes, { week: SEMANA, started: false, submitted: false });
   const linhas = store.rows.length;
   await req("/api/v1/weekly/me", { id_token: "tok:nova:alguem@gmail.com" });
-  assert.equal(store.rows.length, linhas, "/me não grava");
-  assert.ok(!JSON.stringify(store).includes("@gmail.com"), "e-mail nunca é guardado");
+  assert.equal(store.rows.length, linhas, "/me não grava"); assert.equal(store.starts.size, 0);
+  assert.ok(!JSON.stringify([...store.starts, ...store.rows]).includes("@gmail.com"), "e-mail nunca é guardado");
   await linha(SEMANA, "nova", 2);
   const depois = await (await req("/api/v1/weekly/me", { id_token: tok("nova") })).json();
-  assert.deepEqual(depois, { week: SEMANA, submitted: true, rank: 1 });
+  assert.deepEqual(depois, { week: SEMANA, started: true, submitted: true, rank: 1 });
+});
+
+/* ---- a trava: começou, vale (uma tentativa por conta, presa à conta que começou) ---- */
+const draftHonesto = async () => {                                // sem atualizações: o primeiro jogador livre de cada oferta
+  const { draftRand } = createStreams(await seedForWeek(SEMANA, env));
+  const taken = { roles: new Set(), nicks: new Set() }, draft = [];
+  for (let i = 0; i < 5; i++) {
+    let pick = null;
+    for (const lu of pickRandomLineups(draftRand, taken)) for (const p of lu.jogadores)
+      if (!pick && !taken.roles.has(p.papel) && !taken.nicks.has(p.nick)) pick = { lineupId: lu.id, nick: p.nick, papel: p.papel };
+    taken.roles.add(pick.papel); taken.nicks.add(pick.nick);
+    draft.push({ refreshes: 0, lineupId: pick.lineupId, nick: pick.nick });
+  }
+  return draft;
+};
+const enviar = async (sub) => req("/api/v1/weekly/entries", { id_token: tok(sub), team_name: "Time " + sub, style: "rush", draft: await draftHonesto() }, { "cf-connecting-ip": "9.9.9.9" });
+
+test("/start registra a tentativa; a mesma conta não recomeça (409 already-started), nem em outro aparelho", async () => {
+  store = memoryStore();
+  const r = await req("/api/v1/weekly/start", { id_token: tok("ana") });
+  assert.equal(r.status, 201); assert.equal((await r.json()).week, SEMANA);
+  assert.equal((await (await req("/api/v1/weekly/me", { id_token: tok("ana") })).json()).started, true);
+  const de_novo = await req("/api/v1/weekly/start", { id_token: tok("ana") });
+  assert.equal(de_novo.status, 409); assert.match((await de_novo.json()).type, /already-started$/);
+  assert.equal((await req("/api/v1/weekly/start", { id_token: tok("bia") })).status, 201, "outra conta começa normalmente");
+  assert.equal(store.starts.size, 2);
+});
+
+test("só envia quem começou: conta que não deu /start leva 409 not-started e nada entra no ranking", async () => {
+  store = memoryStore();
+  const r = await enviar("sem-start");
+  assert.equal(r.status, 409); assert.match((await r.json()).type, /not-started$/);
+  assert.equal(store.rows.length, 0);
+});
+
+test("trocar de conta no meio não vale: A começa, B tenta enviar (409); A envia (201) e depois não recomeça nem reenvia", async () => {
+  store = memoryStore();
+  await req("/api/v1/weekly/start", { id_token: tok("A") });
+  assert.equal((await enviar("B")).status, 409);
+  assert.equal((await enviar("A")).status, 201);
+  assert.equal((await enviar("A")).status, 409);
+  const r = await req("/api/v1/weekly/start", { id_token: tok("A") });
+  assert.equal(r.status, 409); assert.match((await r.json()).type, /already-submitted$/);
+  assert.deepEqual(await (await req("/api/v1/weekly/me", { id_token: tok("A") })).json(), { week: SEMANA, started: true, submitted: true, rank: 1 });
+});
+
+test("/start: exige login (401), POST (405) e o próprio site (403)", async () => {
+  store = memoryStore();
+  assert.equal((await req("/api/v1/weekly/start", { id_token: "lixo" })).status, 401);
+  assert.equal((await handle(new Request("http://x/api/v1/weekly/start"), env, store, NOW, FAKE)).status, 405);
+  assert.equal((await req("/api/v1/weekly/start", { id_token: tok("x") }, { origin: "https://outro.example" })).status, 403);
+  assert.equal(store.starts.size, 0);
 });
 
 test("não existe rota de prêmio", async () => {

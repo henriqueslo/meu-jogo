@@ -43,19 +43,20 @@ test("idempotente: rodar de novo não apaga nem altera nada a mais", async () =>
   s.rows.push(row("2026-08-01"), row("2026-11-25"));
   await runPurge(s, NOW);
   const again = await runPurge(s, NOW);
-  assert.deepEqual(again, { entries_deleted: 0, ip_hashes_cleared: 0, metrics_deleted: 0, rate_limits_deleted: 0 });
+  assert.deepEqual(again, { entries_deleted: 0, ip_hashes_cleared: 0, metrics_deleted: 0, rate_limits_deleted: 0, starts_deleted: 0 });
   assert.equal(s.rows.length, 1);
 });
 
-test("D1: SQL parametrizado (sem concatenar valores), nos 4 passos, e devolve as contagens", async () => {
+test("D1: SQL parametrizado (sem concatenar valores), nos 5 passos, e devolve as contagens", async () => {
   const calls = [];
   const db = {
     prepare: (sql) => ({ bind: (...args) => { const c = { sql, args }; calls.push(c); return c; } }),
-    batch: async (stmts) => stmts.map((s, i) => ({ meta: { changes: [3, 5, 2, 7][i] } })),
+    batch: async (stmts) => stmts.map((s, i) => ({ meta: { changes: [3, 5, 2, 7, 4][i] } })),
   };
   const r = await runPurge(d1Store(db), NOW);
-  assert.deepEqual(r, { entries_deleted: 3, ip_hashes_cleared: 5, metrics_deleted: 2, rate_limits_deleted: 7 });
-  assert.equal(calls.length, 4);
+  assert.deepEqual(r, { entries_deleted: 3, ip_hashes_cleared: 5, metrics_deleted: 2, rate_limits_deleted: 7, starts_deleted: 4 });
+  assert.equal(calls.length, 5);
+  assert.match(calls[4].sql, /^DELETE FROM weekly_starts WHERE week < \?1$/); assert.equal(calls[4].args[0], "2026-11-23", "tentativas: só as de semanas que já fecharam");
   for (const c of calls) { assert.ok(/\?1/.test(c.sql) && !/2026|\d{4}-\d{2}/.test(c.sql), "valor concatenado no SQL: " + c.sql); assert.equal(c.args.length, 1); }
   assert.match(calls[0].sql, /^DELETE FROM daily_entries WHERE day < \?1$/);
   assert.match(calls[1].sql, /^UPDATE daily_entries SET ip_hash = '' WHERE day < \?1/);

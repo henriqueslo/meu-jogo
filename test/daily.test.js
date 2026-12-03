@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ROLES } from "../site/js/data.js";
 import { createStreams, pickRandomLineups, verifyDraft } from "../site/js/engine.js";
-import { handle, memoryStore, seedForWeek, weekOf, dayOf } from "../worker/handler.js";
-import { FAKE, CLIENT_ID, tok } from "./fake-login.js";
+import { handle, seedForWeek, weekOf, dayOf } from "../worker/handler.js";
+import { FAKE, CLIENT_ID, tok, lojaComecada } from "./fake-login.js";
 
 const env = { DAILY_SECRET: "test-secret-0123456789", GOOGLE_CLIENT_ID: CLIENT_ID };
 const NOW = new Date("2026-08-10T15:00:00Z");
@@ -44,16 +44,16 @@ test("verifyDraft rejeita: escolha fora da oferta, refreshes>3, tamanho errado",
 });
 
 test("GET /daily devolve a seed da semana (estável na semana, muda com o segredo)", async () => {
-  const get = (e) => handle(new Request("http://x/api/v1/daily"), e, memoryStore(), NOW).then((r) => r.json());
+  const get = (e) => handle(new Request("http://x/api/v1/daily"), e, lojaComecada(), NOW).then((r) => r.json());
   const a = await get(env), b = await get(env), c = await get({ DAILY_SECRET: "outro-segredo-0123456789" });
-  const d = await (await handle(new Request("http://x/api/v1/daily"), env, memoryStore(), new Date("2026-08-16T23:00:00Z"))).json();
+  const d = await (await handle(new Request("http://x/api/v1/daily"), env, lojaComecada(), new Date("2026-08-16T23:00:00Z"))).json();
   assert.equal(d.seed, a.seed, "domingo ainda é a mesma semana"); assert.equal(a.week, DAY); assert.equal(a.google_client_id, CLIENT_ID);
   assert.equal(a.ends_at, "2026-08-17T03:00:00.000Z", "fecha domingo 23:59:59 de Brasília");
   assert.equal(a.seed, b.seed); assert.notEqual(a.seed, c.seed); assert.equal(a.day, DAY);
 });
 
 test("POST válido: 201, re-simulado no servidor, sem vazar player_id/ip nem a conta Google", async () => {
-  const store = memoryStore();
+  const store = lojaComecada();
   const r = await post(entry(), store);
   assert.equal(r.status, 201);
   const j = await r.json();
@@ -65,20 +65,20 @@ test("POST válido: 201, re-simulado no servidor, sem vazar player_id/ip nem a c
 });
 
 test("resultado é determinístico: mesmo draft/estilo => mesmo resultado", async () => {
-  const store = memoryStore();
+  const store = lojaComecada();
   const a = await (await post(entry(), store, { "cf-connecting-ip": "9.9.9.1" })).json();
   const b = await (await post(entry(), store, { "cf-connecting-ip": "9.9.9.2" })).json();
   assert.equal(a.entry.wins, b.entry.wins); assert.equal(a.entry.tier, b.entry.tier);
 });
 
 test("cliente não forja resultado nem rating (campos extras ignorados)", async () => {
-  const r = await post(entry({ wins: 3, losses: 0, tier: 4, perfeito: true, forca: 1 }), memoryStore());
+  const r = await post(entry({ wins: 3, losses: 0, tier: 4, perfeito: true, forca: 1 }), lojaComecada());
   const j = await r.json();
   assert.equal(r.status, 201); assert.ok(j.entry.forca > 40);
 });
 
 test("422: draft forjado, nome inválido, estilo inválido", async () => {
-  const s = memoryStore(), d = entry().draft;
+  const s = lojaComecada(), d = entry().draft;
   for (const bad of [
     entry({ draft: d.map((x, i) => (i === 0 ? { ...x, lineupId: "fake" } : x)) }),
     entry({ team_name: "<>" }), entry({ style: "hack" }), entry({ draft: "x" }),
@@ -91,7 +91,7 @@ test("422: draft forjado, nome inválido, estilo inválido", async () => {
 });
 
 test("401 sem login do Google (ou token inválido); 503 se o login não estiver configurado; nada é gravado", async () => {
-  const s = memoryStore();
+  const s = lojaComecada();
   for (const id_token of [undefined, "", "x.y.z", 42]) {
     const r = await post(entry({ id_token }), s);
     assert.equal(r.status, 401); assert.match((await r.json()).type, /login-required$/);
@@ -102,7 +102,7 @@ test("401 sem login do Google (ou token inválido); 503 se o login não estiver 
 });
 
 test("409 ao repetir a MESMA conta Google na mesma semana (mesmo em outro dia ou outra rede)", async () => {
-  const s = memoryStore(), conta = tok();
+  const s = lojaComecada(), conta = tok();
   assert.equal((await post(entry({ id_token: conta }), s)).status, 201);
   assert.equal((await post(entry({ id_token: conta }), s, { "cf-connecting-ip": "5.5.5.5" })).status, 409);
   const sabado = await handle(new Request("http://x/api/v1/weekly/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(entry({ id_token: conta })) }), env, s, new Date("2026-08-15T15:00:00Z"), FAKE);
@@ -113,21 +113,21 @@ test("409 ao repetir a MESMA conta Google na mesma semana (mesmo em outro dia ou
 
 
 test("429 após 10 participações da mesma rede na semana", async () => {
-  const s = memoryStore();
+  const s = lojaComecada();
   for (let i = 0; i < 10; i++) assert.equal((await post(entry(), s)).status, 201);
   const r = await post(entry(), s);
   assert.equal(r.status, 429); assert.equal(r.headers.get("retry-after"), "3600");
 });
 
 test("400/413/415: JSON inválido, corpo grande, content-type errado", async () => {
-  const s = memoryStore();
+  const s = lojaComecada();
   assert.equal((await post(null, s, {}, "{nope")).status, 400);
   assert.equal((await post(null, s, {}, JSON.stringify({ a: "x".repeat(9000) }))).status, 413);
   assert.equal((await post(null, s, { "content-type": "text/plain" }, "{}")).status, 415);
 });
 
 test("leaderboard ordenado (tier, vitórias, menor força); limit máx 50", async () => {
-  const s = memoryStore();
+  const s = lojaComecada();
   for (let i = 0; i < 4; i++) {
     await post(entry({ team_name: "T" + i, style: ["rush", "tatico", "aim", "rush"][i], draft: honestDraft(SEED, [i % 4, 0, 0, 0, 0]) }), s, { "cf-connecting-ip": "8.8.8." + i });
   }
@@ -142,14 +142,14 @@ test("leaderboard ordenado (tier, vitórias, menor força); limit máx 50", asyn
 
 test("sem DAILY_SECRET (ou curto) o desafio fica indisponível: falha fechada", async () => {
   for (const bad of [{}, { DAILY_SECRET: "curto" }]) {
-    const r = await handle(new Request("http://x/api/v1/daily"), bad, memoryStore(), NOW);
+    const r = await handle(new Request("http://x/api/v1/daily"), bad, lojaComecada(), NOW);
     assert.equal(r.status, 500);
     assert.ok(!(await r.text()).includes("DAILY_SECRET"));
   }
 });
 
 test("404/405 em problem+json; erro interno não vaza detalhe", async () => {
-  const s = memoryStore();
+  const s = lojaComecada();
   assert.equal((await handle(new Request("http://x/api/v1/nada"), env, s, NOW)).status, 404);
   assert.equal((await handle(new Request("http://x/api/v1/daily/entries"), env, s, NOW)).status, 405);
   const boom = { ...s, hasEntry: async () => { throw new Error("segredo-interno"); } };
@@ -158,7 +158,7 @@ test("404/405 em problem+json; erro interno não vaza detalhe", async () => {
 });
 
 /* ---- cache: o navegador reaproveita /daily por até 60 s, mas nunca atravessa a virada da semana (segunda 00:00 do Brasil) ---- */
-const getDaily = (now) => handle(new Request("http://x/api/v1/daily"), env, memoryStore(), now);
+const getDaily = (now) => handle(new Request("http://x/api/v1/daily"), env, lojaComecada(), now);
 test("GET /daily: cache curto (60 s) para não gastar uma invocação do Worker a cada visita", async () => {
   const r = await getDaily(NOW);
   assert.equal(r.headers.get("cache-control"), "public, max-age=60");
@@ -177,16 +177,16 @@ test("GET /daily: perto da virada o cache acaba junto com a semana (a seed nunca
 });
 
 test("erros e envios continuam sem cache; o ranking continua com 30 s", async () => {
-  const lb = await handle(new Request("http://x/api/v1/daily/leaderboard"), env, memoryStore(), NOW);
+  const lb = await handle(new Request("http://x/api/v1/daily/leaderboard"), env, lojaComecada(), NOW);
   assert.equal(lb.headers.get("cache-control"), "public, max-age=30");
-  const bad = await handle(new Request("http://x/api/v1/nada"), env, memoryStore(), NOW);
+  const bad = await handle(new Request("http://x/api/v1/nada"), env, lojaComecada(), NOW);
   assert.equal(bad.headers.get("cache-control"), "no-store");
-  const sub = await post(entry(), memoryStore());
+  const sub = await post(entry(), lojaComecada());
   assert.equal(sub.headers.get("cache-control"), "no-store");
 });
 
 test("POST do desafio: mais de 3 atualizações NO TOTAL é recusado (422), mesmo com no máximo 3 por vaga", async () => {
-  const s = memoryStore();
+  const s = lojaComecada();
   const demais = honestDraft(SEED, [2, 2, 0, 0, 0]);                                  // 4 no total
   assert.equal((await post(entry({ draft: demais }), s)).status, 422);
   assert.equal(s.rows.length, 0);

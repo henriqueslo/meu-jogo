@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchBoard, topFiveHTML, fetchDaily, submitEntry, saoPauloDay, diaMudou, semanaDe, minhaSituacao } from "../site/js/daily.js";
+import { fetchBoard, topFiveHTML, fetchDaily, submitEntry, saoPauloDay, diaMudou, semanaDe, minhaSituacao, comecarSemanal, contaDoToken } from "../site/js/daily.js";
 
 /* fetch de mentira: guarda o que o cliente pediu. */
 function stubFetch(data = []) {
@@ -106,4 +106,15 @@ test("submitEntry e minhaSituacao mandam o login (id_token) no corpo, nunca na U
   for (const c of calls) { assert.equal(c.body.id_token, "tok:a"); assert.ok(!c.url.includes("tok")); }
   globalThis.fetch = async () => { throw new Error("offline"); };
   assert.deepEqual(await minhaSituacao("x"), { ok: false, status: 0, detail: "Sem conexão com o servidor.", slug: "" });
+});
+
+test("comecarSemanal manda o login no corpo para /start; contaDoToken lê a conta do JWT (e devolve null se não for JWT)", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), body: JSON.parse(init.body) }); return { ok: true, status: 201, json: async () => ({ week: "2026-11-30" }) }; };
+  assert.deepEqual(await comecarSemanal("tok:a"), { ok: true, status: 201, week: "2026-11-30" });
+  assert.deepEqual(calls, [{ url: "/api/v1/weekly/start", body: { id_token: "tok:a" } }]);
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  assert.equal(contaDoToken(`${b64({ alg: "RS256" })}.${b64({ sub: "1234567890", email: "x@y.z" })}.assinatura`), "1234567890");
+  assert.equal(contaDoToken("tok:e2e"), null);
+  assert.equal(contaDoToken(undefined), null);
 });

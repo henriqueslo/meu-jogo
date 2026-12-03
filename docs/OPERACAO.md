@@ -150,6 +150,8 @@ Limites que importam (confira os valores atuais em developers.cloudflare.com): W
 **Configurar o login (uma vez).** No Google Cloud Console (APIs e serviços → Credenciais) crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* e cadastre em **Origens JavaScript autorizadas**: `https://minhalineup.com` (e `http://localhost:8787` se quiser testar com `wrangler dev`). Não é preciso URI de redirecionamento nem segredo do cliente: o site só usa o botão de login e o servidor só confere o ID token. A tela de consentimento pede só os escopos básicos (`openid`, `email`, `profile`).
 O Client ID **não é segredo** (vai para o navegador): fica em `wrangler.toml` → `[vars] GOOGLE_CLIENT_ID`. Sem ele, o desafio continua visível, mas o cartão avisa que o login não está disponível e a API responde 503 nos envios.
 
+**Tabela da tentativa (uma vez, ANTES do deploy que a usa):** `npx wrangler d1 execute minhalineup --remote --file=worker/schema.sql` (cria `weekly_starts`; o resto já existe, tudo é `IF NOT EXISTS`). Sem ela, “Jogar o desafio” falha com erro 500.
+
 ## Girar o segredo do Desafio (`DAILY_SECRET`)
 
 A seed do Desafio de cada semana é um HMAC da semana com esse segredo, e o código de cada conta Google no ranking também depende dele. Girar o segredo (a cada alguns meses, ou se houver suspeita de vazamento) muda a seed da semana **atual** na hora (e quem já jogou nesta semana poderia jogar de novo: gire logo depois da virada de segunda): quem estava no meio de um draft vê "o desafio foi renovado" ao enviar e joga de novo. As entradas já gravadas no ranking não são afetadas. Também muda o hash de IP da semana e a chave do limitador de salas (o limite de 10 envios por rede na semana recomeça uma vez).

@@ -37,14 +37,13 @@ async function jogarDesafioAteOResultado(page) {
   return g;
 }
 
-test("o servidor recusa o draft antigo (a semana virou): a tela explica, tira o botão de enviar e libera o desafio novo", async ({ page }) => {
+test("o servidor recusa o draft antigo (a semana virou): a tela explica, não oferece reenviar e libera o desafio novo", async ({ page }) => {
   const c = await preparar(page, [ABERTA, NOVA], [INVALIDO]);       // a página abriu em dia; depois o servidor passa a ter outro desafio
   await jogarDesafioAteOResultado(page);
-  const antes = c.daily;
-  await page.getByRole("button", { name: /Enviar ao ranking/ }).click();
+  const antes = 1;                                                           // só a busca ao abrir a página (o envio é automático)
   await expect(page.locator("#daily-msg")).toContainText(/desafio foi renovado/i);
   await expect(page.locator("#daily-msg")).toContainText(/volte ao início/i);
-  await expect(page.getByRole("button", { name: /Enviar ao ranking/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Tentar enviar de novo/ })).toHaveCount(0);
   expect(c.daily, "buscou o desafio de hoje de novo").toBeGreaterThan(antes);
   await page.getByRole("link", { name: /Minha LineUp/i }).click();
   await expect(page.getByRole("button", { name: /Jogar o desafio/ })).toBeEnabled();      // o de hoje ainda não foi jogado
@@ -53,9 +52,8 @@ test("o servidor recusa o draft antigo (a semana virou): a tela explica, tira o 
 test("sem o dia ter virado, um draft realmente inválido mantém o aviso de erro e o botão para tentar de novo", async ({ page }) => {
   await preparar(page, [ABERTA], [INVALIDO]);                                  // /daily devolve sempre o mesmo desafio
   await jogarDesafioAteOResultado(page);
-  await page.getByRole("button", { name: /Enviar ao ranking/ }).click();
   await expect(page.locator("#daily-msg")).toContainText(/Não foi possível enviar/);
-  await expect(page.getByRole("button", { name: /Enviar ao ranking/ })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Tentar enviar de novo/ })).toBeEnabled();
 });
 
 test("com a página aberta desde a semana passada, começar o desafio já pega o desta semana (sem esperar o servidor recusar)", async ({ page }) => {
@@ -63,7 +61,6 @@ test("com a página aberta desde a semana passada, começar o desafio já pega o
   await jogarDesafioAteOResultado(page);
   expect(c.daily, "uma busca ao abrir a página e outra ao começar o desafio").toBe(2);
   await expect(page.locator("#results-content")).toContainText("Desafio semanal · semana de 30/11");
-  await page.getByRole("button", { name: /Enviar ao ranking/ }).click();
   await expect(page.locator("#daily-msg")).toContainText(/Você está em #3/);
 });
 

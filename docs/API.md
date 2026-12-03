@@ -6,13 +6,14 @@ Base: mesma origem do site (`/api/v1`). JSON em UTF‑8. Erros em `application/p
 `daily_entries(day, player_id, team_name, style, forca, wins, losses, tier, champion, perfeito, squad_json, ip_hash, created_at)` — chave `(day, player_id)`. Ver `worker/schema.sql`.
 A coluna `day` guarda a **semana**: a data da segunda-feira (fuso `America/Sao_Paulo`). A semana vira **segunda 00:00 de Brasília**; o ranking fecha domingo 23:59. Seed da semana = 32 bits de `HMAC-SHA256(DAILY_SECRET, "seed|week|" + segunda)` (segredo só no servidor): conhecer a seed de uma semana não permite calcular a de outra.
 `player_id` = `HMAC-SHA256(DAILY_SECRET, "pid|google|" + sub)` (128 bits em hex), onde `sub` é o número da conta Google do ID token. Linhas antigas (do desafio diário) têm um UUID do navegador.
-(O hash de 32 bits do motor, `hashSeed`, é invertível e não é usado para isso.)
+`weekly_starts(week, player_id, started_at)` — chave `(week, player_id)`: a tentativa da conta, registrada no `/start`; o envio exige que ela exista. Apagada quando a semana vira. (O hash de 32 bits do motor, `hashSeed`, é invertível e não é usado para isso.)
 
 ## Endpoints
 | Método | Caminho | Descrição |
 |---|---|---|
 | GET | `/api/v1/weekly` | `{ week, day (= week), seed, max_refreshes, ends_at, google_client_id }` |
-| POST | `/api/v1/weekly/me` | Corpo `{ id_token }`. `{ week, submitted, rank? }`. Não grava nada. |
+| POST | `/api/v1/weekly/me` | Corpo `{ id_token }`. `{ week, started, submitted, rank? }`. Não grava nada. |
+| POST | `/api/v1/weekly/start` | Corpo `{ id_token }`. Registra a tentativa da conta na semana (`weekly_starts`): **201** `{ week, started_at }`; **409** `already-started` (já começou) ou `already-submitted`. Começou, vale: não dá para recomeçar. |
 | POST | `/api/v1/weekly/entries` | Envia a participação. Corpo: `{ id_token, team_name, style, draft:[{refreshes, lineupId, nick} ×5] }`. **201** `{ entry, rank }` (`rank` vai só até **#100**: acima disso vem `rank: 101` e `rank_capped: true`, o que limita o custo de leitura do D1 por envio) |
 | GET | `/api/v1/weekly/leaderboard?week=YYYY-MM-DD&limit=1..50` (qualquer dia da semana serve; `day=` também é aceito) | `{ week, day, data:[{rank, team_name, style, forca, wins, losses, tier, champion, perfeito, squad}] }` |
 
@@ -30,6 +31,8 @@ Ranking: `tier` (4 perfeito · 3 campeão · 2 playoffs · 1 suíço) ↓, vitó
 | 400 | `invalid-json` | corpo não é JSON |
 | 404 / 405 | `not-found` / `method-not-allowed` | rota/método |
 | 401 | `login-required` | sem `id_token`, token inválido/expirado ou de outro site |
+| 409 | `not-started` | envio de uma conta que não deu `/start` nesta semana (ex.: trocou de conta no meio) |
+| 409 | `already-started` | `/start` de novo da mesma conta na mesma semana |
 | 409 | `already-submitted` | a mesma conta Google já jogou nesta semana (inclusive dois envios simultâneos: a chave primária decide e o perdedor recebe 409, nunca 500) |
 | 413 | `payload-too-large` | corpo > 8 KB |
 | 403 | `forbidden-origin` | o POST trouxe um `Origin` que não é o do próprio site (sem `Origin`, como curl, passa) |
@@ -135,7 +138,7 @@ O detalhe do motivo (qual termo) não é devolvido, para não ensinar a burlar a
 
 # Retenção e privacidade
 
-Um Cron Trigger diário (`[triggers] crons` em `wrangler.toml`) chama `scheduled()` → `runPurge()` (`worker/retention.js`): apaga entradas do ranking com mais de **90 dias**, zera `ip_hash` de semanas anteriores, apaga `metrics` com mais de 90 dias e as linhas antigas de `rate_limits` (a tabela não é mais usada: os limites de salas vão para o Rate Limiting binding), e registra `purge_done` com as contagens. Salas de campeonato e de leilão expiram sozinhas após 1 h sem atividade. A Política de Privacidade (`site/privacidade.html`) descreve exatamente isso; `test/privacy.test.js` mantém texto e código alinhados.
+Um Cron Trigger diário (`[triggers] crons` em `wrangler.toml`) chama `scheduled()` → `runPurge()` (`worker/retention.js`): apaga entradas do ranking com mais de **90 dias**, zera `ip_hash` de semanas anteriores, apaga as tentativas (`weekly_starts`) de semanas que fecharam, apaga `metrics` com mais de 90 dias e as linhas antigas de `rate_limits` (a tabela não é mais usada: os limites de salas vão para o Rate Limiting binding), e registra `purge_done` com as contagens. Salas de campeonato e de leilão expiram sozinhas após 1 h sem atividade. A Política de Privacidade (`site/privacidade.html`) descreve exatamente isso; `test/privacy.test.js` mantém texto e código alinhados.
 
 ---
 
