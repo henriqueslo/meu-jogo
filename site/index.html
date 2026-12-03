@@ -49,15 +49,17 @@
             <button class="primary" id="btn-begin" type="button">Jogar agora</button>
           </div>
           <div class="mode-card mode-daily" id="daily-card" role="group" aria-labelledby="mode-daily-title">
-            <h3 id="mode-daily-title"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-calendar"/></svg> Desafio diário</h3>
-            <p>Todos jogam o mesmo baralho. Uma tentativa por dia.</p>
+            <h3 id="mode-daily-title"><svg class="ico" aria-hidden="true" focusable="false"><use href="/icons.svg#i-calendar"/></svg> Desafio semanal</h3>
+            <p>Todos jogam o mesmo baralho a semana toda. Uma tentativa por conta Google.</p>
             <button class="secondary" id="btn-daily" type="button" disabled>Jogar o desafio</button>
+            <div id="weekly-login" class="gsi-box" hidden><p>Entre com o Google para garantir uma participação por pessoa. Sem cadastro: não guardamos seu nome, foto nem e-mail.</p><div data-gsi></div></div>
+            <p id="weekly-msg" class="weekly-msg" role="status" hidden></p>
           </div>
         </div>
       </section>
 
       <section id="daily-board-start" class="home-ranking" aria-labelledby="rk-title">
-        <h2 id="rk-title" class="stage-label">Ranking do desafio diário · Top 5</h2>
+        <h2 id="rk-title" class="stage-label">Ranking do desafio semanal · Top 5</h2>
         <ol class="top5" id="top5-list" aria-busy="true"><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li><li class="skel" aria-hidden="true"></li></ol>
         <a class="btn-link" href="/ranking">Ver mais →</a>
       </section>

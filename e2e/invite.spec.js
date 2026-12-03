@@ -28,8 +28,8 @@ test("o link abre a página do convite, sem a home e sem o botão de jogo solo",
   await expect(page.getByRole("list", { name: /Como jogar/ })).toBeHidden();
 });
 
-test("funciona mesmo sem a API do Desafio diário (o convite não depende dela)", async ({ page }) => {
-  await salaExiste(page);                                   // /api/v1/daily não é simulada: falha
+test("funciona mesmo sem a API do Desafio semanal (o convite não depende dela)", async ({ page }) => {
+  await salaExiste(page);                                   // /api/v1/weekly não é simulada: falha
   await page.goto("/?campeonato=ABC234");
   await expect(page.getByRole("heading", { level: 2, name: /convidado/i })).toBeVisible();
 });

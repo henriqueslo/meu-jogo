@@ -12,13 +12,14 @@ import {
 import { shareResult, prepareShare } from "./share.js";
 import { iniciarTema } from "./theme.js";
 import { ico } from "./icons.js";
-import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML, diaMudou } from "./daily.js";
+import { fetchDaily, fetchBoard, submitEntry, playedToday, markPlayed, boardHTML, topFiveHTML, diaMudou, minhaSituacao } from "./daily.js";
+import { botaoGoogle } from "./google-login.js";
 import { esc, flagEmoji, slotHTML, draftSlotsHTML, papelNovo, offersHTML, lineupById } from "./render.js";
 import { moderateName, NAME_BLOCKED_MESSAGE } from "./moderation.js";
 import { openCup, openAuction, createCup, createAuction, closeCup, podeIrParaHome } from "./cup.js";
 import { adoptActive, inRoomFlag, roomExists, resolveRoomKind, validCode, normalizeCode } from "./net.js";
 import { loadActive, clearActive, kindLabel } from "./session.js";
-import { soloShare, dailyShare } from "./share-text.js";
+import { soloShare, dailyShare, diaCurto } from "./share-text.js";
 import { matchCardHTML, spoilHTML, playLive, revelaCapas, reduzido } from "./suspense.js";
 
 const DEFAULT_STYLE = "tatico";           // já vem selecionado: o jogador só decide se quiser mudar
@@ -31,6 +32,7 @@ const state = {
   draft: null,        // Draft (engine): fonte única de ofertas, escolhas, atualizações e desfazer
   squad: {},          // role -> dados resolvidos pelo engine (derivado de draft.picks)
   mode: "free", daily: null,
+  idToken: null,      // login do Google do desafio semanal: SÓ na memória desta página (nunca em cookie ou localStorage)
   tournament: null, shareData: null, shareText: "",
   journey: [],        // o que aconteceu com o jogador em cada etapa (painel de campanha e resultado)
 };
@@ -109,11 +111,11 @@ function requireName({ online, field = nameInput, errId = "name-error" }) {
   return clean;
 }
 
-/* Só o que depende do estado: o Desafio diário concluído hoje. */
+/* Só o que depende do estado: o Desafio semanal concluído nesta semana. */
 function refreshStartControls() {
   const played = !!state.daily && playedToday(state.daily.day);
   $("btn-daily").disabled = played;
-  $("btn-daily").textContent = played ? "Concluído · volta amanhã" : "Jogar o desafio";
+  $("btn-daily").textContent = played ? "Concluído · volta segunda" : "Jogar o desafio";
 }
 
 /* Mostra a home e atualiza o que muda com o tempo: o Desafio (já feito hoje?) e o Top 5 (alguém acabou de entrar?). */
@@ -145,7 +147,7 @@ function beginGame(mode = "free") {
 }
 
 $("btn-begin").addEventListener("click", () => beginGame("free"));
-$("btn-daily").addEventListener("click", async () => { await renovarDesafio(); beginGame("daily"); });
+$("btn-daily").addEventListener("click", () => jogarSemanal());
 nameInput.addEventListener("input", () => { $("name-error").textContent = ""; });
 nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") beginGame("free"); });
 
@@ -353,7 +355,7 @@ function playPhase(kicker, title, sub, gold) {
 }
 
 /* ------------------------------ Resultado ------------------------------ */
-/* Um texto por modo (site/js/share-text.js): o desafio diário leva o dia e a posição no ranking (depois de enviar). */
+/* Um texto por modo (site/js/share-text.js): o desafio semanal leva a semana e a posição no ranking (depois de enviar). */
 function buildShareText(s) {
   const dados = { team: s.teamName, wins: s.wins, losses: s.losses, perfeito: s.perfeito, champion: s.isChampion, playoffs: s.wasInPlayoffs, url: SITE_URL, lineup: ROLES.map((r) => ({ papel: r, nick: state.squad[r].nick })) };
   return state.mode === "daily" && state.daily
@@ -374,10 +376,10 @@ function nextStepsHTML() {
   const daily = state.mode !== "daily" && !playedToday(state.daily.day);
   return `<section class="next-steps" role="region" aria-label="E agora?">
     <h3>E agora?</h3>
-    <p>Chame amigos para um campeonato${daily ? " ou entre no desafio de hoje, em que todos jogam o mesmo baralho" : ""}.</p>
+    <p>Chame amigos para um campeonato${daily ? " ou entre no desafio da semana, em que todos jogam o mesmo baralho" : ""}.</p>
     <div class="next-actions">
       <button class="secondary" id="btn-next-cup" type="button">${ico("trophy")} Criar campeonato</button>
-      ${daily ? '<button class="secondary" id="btn-next-daily" type="button">' + ico("calendar") + ' Desafio diário</button>' : ""}
+      ${daily ? '<button class="secondary" id="btn-next-daily" type="button">' + ico("calendar") + ' Desafio semanal</button>' : ""}
     </div></section>`;
 }
 
@@ -433,7 +435,7 @@ function renderResults() {
     const r = await createAndOpenCup(state.teamName);
     if (!r.ok) { e.currentTarget.disabled = false; document.querySelector(".next-steps p").textContent = r.detail; }
   });
-  $("btn-next-daily")?.addEventListener("click", () => { nameInput.value = state.teamName; beginGame("daily"); });
+  $("btn-next-daily")?.addEventListener("click", () => { nameInput.value = state.teamName; showHome(); jogarSemanal(); });
 }
 
 /* Tentar de novo com ESTE time: mesmo elenco, nova simulação (nova seed). Volta à tela do time, onde dá para trocar o estilo. */
@@ -449,7 +451,38 @@ $("btn-restart").addEventListener("click", () => {
   showHome();
 });
 
-/* ------------------------ Desafio diário (Fase 1) ------------------------ */
+/* ------------------------ Desafio semanal (login com Google) ------------------------ */
+/* Uma participação por conta Google por semana. O login só acontece aqui (os outros modos não pedem nada): o botão oficial do
+ * Google aparece no cartão do desafio, e o token que volta fica só na memória (state.idToken). */
+const msgSemanal = (txt) => { const m = $("weekly-msg"); m.textContent = txt; m.hidden = !txt; };
+async function entrarComGoogle(alvo, aviso) {
+  if (state.idToken) return state.idToken;
+  if (!state.daily?.google_client_id) { aviso("O login com Google do desafio ainda não está disponível. Tente mais tarde."); return null; }
+  alvo.hidden = false;
+  try { state.idToken = await botaoGoogle(alvo.querySelector("[data-gsi]"), state.daily.google_client_id); }
+  catch (e) { aviso(e.message); return null; }
+  finally { alvo.hidden = true; }
+  return state.idToken;
+}
+const loginHome = () => entrarComGoogle($("weekly-login"), msgSemanal);
+
+/* "Jogar o desafio": nome válido → login → confere se a conta já jogou nesta semana → joga. */
+async function jogarSemanal() {
+  if (!requireName({ online: true })) return;
+  $("name-error").textContent = "";
+  await renovarDesafio();
+  msgSemanal("");
+  const token = await loginHome(); if (!token) return;
+  const eu = await minhaSituacao(token);
+  if (!eu.ok) { if (eu.status === 401) state.idToken = null; msgSemanal(`Não foi possível entrar: ${eu.detail}`); return; }
+  if (eu.submitted) {
+    markPlayed(state.daily.day); refreshStartControls();
+    msgSemanal(`Esta conta já jogou o desafio desta semana${eu.rank ? ` (está em #${eu.rank})` : ""}. O próximo abre segunda.`);
+    return;
+  }
+  beginGame("daily");
+}
+
 /* O Desafio, o Top 5 e o Multiplayer só aparecem se a API responder; sem backend o Modo rápido segue normal. */
 async function initDaily() {
   state.daily = await fetchDaily();
@@ -458,9 +491,9 @@ async function initDaily() {
   refreshTop5();
 }
 
-/* A página pode ter ficado aberta de um dia para o outro: o desafio guardado já não é o de hoje. Busca o de hoje (sem cache)
- * e atualiza o que depende dele. `force`: busca mesmo sem a virada do dia (o servidor disse que o draft não confere).
- * Devolve true se o desafio mudou (dia ou seed). */
+/* A página pode ter ficado aberta de uma semana para a outra: o desafio guardado já não é o desta semana. Busca o atual (sem cache)
+ * e atualiza o que depende dele. `force`: busca mesmo sem a virada (o servidor disse que o draft não confere).
+ * Devolve true se o desafio mudou (semana ou seed). */
 async function renovarDesafio({ force = false } = {}) {
   if (!state.daily || (!force && !diaMudou(state.daily))) return false;
   const d = await fetchDaily({ fresh: true });
@@ -490,8 +523,9 @@ async function refreshTop5() {
 
 function dailySection() {
   const box = document.createElement("div");
-  box.innerHTML = `<div class="stage-label">Desafio diário · ${esc(state.daily.day)}</div>
-    <p id="daily-msg" style="color:var(--dim); font-size:13px;">Envie sua lineup ao ranking. O servidor refaz o draft e a simulação — o resultado vale para todos.</p>
+  box.innerHTML = `<div class="stage-label">Desafio semanal · semana de ${esc(diaCurto(state.daily.day))}</div>
+    <p id="daily-msg" role="status" style="color:var(--dim); font-size:13px;">Envie sua lineup ao ranking. O servidor refaz o draft e a simulação — o resultado vale para todos.</p>
+    <div id="result-login" class="gsi-box" hidden><p>Seu login expirou. Entre de novo com o Google para enviar:</p><div data-gsi></div></div>
     <div id="daily-board"></div>`;
   $("results-content").appendChild(box);
   const btn = document.createElement("button");
@@ -499,19 +533,21 @@ function dailySection() {
   $("result-actions").prepend(btn);                        // ação principal do desafio: na barra fixa
   btn.addEventListener("click", async () => {
     btn.disabled = true;
-    const r = await submitEntry({ teamName: state.teamName, style: state.style, draft: actionsToLog(state.draft.actions) });
-    const msg = $("daily-msg");
+    const msg = $("daily-msg"), aviso = (t) => { msg.textContent = t; };
+    const envia = async () => submitEntry({ teamName: state.teamName, style: state.style, draft: actionsToLog(state.draft.actions), idToken: await entrarComGoogle($("result-login"), aviso) });
+    let r = await envia();
+    if (r.status === 401) { state.idToken = null; r = await envia(); }              // o login do Google dura 1 h: se venceu, entra de novo e reenvia
     if (r.ok) {
       markPlayed(state.daily.day); top5Dirty = true;
       state.dailyRank = { rank: r.rank, capped: !!r.capped };                    // a posição entra no texto de compartilhar
       state.shareText = buildShareText(summarize(state.tournament)); $("share-box").textContent = state.shareText;
-      msg.innerHTML = ico("check") + " " + (r.capped ? `Enviado! Você ficou além do #${r.rank - 1} hoje.` : `Enviado! Você está em #${r.rank} hoje.`);
+      msg.innerHTML = ico("check") + " " + (r.capped ? `Enviado! Você ficou além do #${r.rank - 1} nesta semana.` : `Enviado! Você está em #${r.rank} nesta semana.`);
       btn.remove();
     } else if (r.slug === "invalid-draft" && await renovarDesafio({ force: true })) {
-      msg.textContent = "O desafio foi renovado (o dia virou) e este draft não vale mais. Volte ao início e jogue o desafio de hoje.";
+      msg.textContent = "O desafio foi renovado (a semana virou) e este draft não vale mais. Volte ao início e jogue o desafio desta semana.";
       btn.remove();
     } else {
-      msg.textContent = r.status === 409 ? "Você já participou do desafio de hoje." : `Não foi possível enviar: ${r.detail}`;
+      msg.textContent = r.status === 409 ? "Esta conta Google já participou do desafio desta semana." : `Não foi possível enviar: ${r.detail}`;
       if (r.status === 409) { markPlayed(state.daily.day); top5Dirty = true; btn.remove(); } else btn.disabled = false;
     }
     $("daily-board").innerHTML = boardHTML(await fetchBoard(state.daily.day, 10), esc);

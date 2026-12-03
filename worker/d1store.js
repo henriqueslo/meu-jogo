@@ -45,6 +45,9 @@ export function d1Store(db) {
         .bind(day, e.tier, e.wins, e.forca, e.created_at, cap).first();
       return (r?.n ?? 0) + 1;
     },
+    async entryOf(day, playerId) {
+      return (await db.prepare(`SELECT ${COLS} FROM daily_entries WHERE day = ?1 AND player_id = ?2`).bind(day, playerId).first()) ?? null;
+    },
     /* Contador diário de métricas (UPSERT atômico) somando `n`. */
     async count(day, name, n = 1) {
       await db.prepare(UPSERT).bind(day, name, n).run();

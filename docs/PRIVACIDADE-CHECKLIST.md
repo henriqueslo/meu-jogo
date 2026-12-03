@@ -6,8 +6,9 @@
 
 | Dado | Finalidade | Base legal indicada na política | Local | Retenção | Onde no código |
 |---|---|---|---|---|---|
-| Nome de time, elenco, estilo, resultado, `player_id` (UUID aleatório) | Ranking do Desafio do dia | Execução do serviço (art. 7º, V) | D1 `daily_entries` | **90 dias** (job diário) | `worker/handler.js`, `worker/retention.js` |
-| Hash SHA-256 do IP (sal diário) | Limitar abuso no dia | Legítimo interesse (art. 7º, IX) | D1 `daily_entries.ip_hash` | Zerado a partir do dia seguinte | `handler.js`, `retention.js` |
+| Nome de time, elenco, estilo, resultado, `player_id` (HMAC do número da conta Google com segredo do servidor) | Ranking do Desafio semanal; 1 participação por pessoa | Execução do serviço (art. 7º, V) | D1 `daily_entries` | **90 dias** (job diário) | `worker/handler.js`, `worker/google.js`, `worker/retention.js` |
+| ID token do Google (JWT) | Provar o login no envio | Execução do serviço | Só em memória (página e requisição); **nunca gravado** | — | `site/js/google-login.js`, `worker/google.js` |
+| Hash SHA-256 do IP (sal semanal) | Limitar abuso na semana | Legítimo interesse (art. 7º, IX) | D1 `daily_entries.ip_hash` | Zerado quando a semana vira | `handler.js`, `retention.js` |
 | Hash do IP (chave do limitador) | Limitar criação/consulta de salas | Legítimo interesse | Rate Limiting binding da Cloudflare (contador temporário) | ~1 minuto | `rooms-api.js`, `wrangler.toml` |
 | Nome de time, escolhas, estilo | Salas de campeonato e de leilão | Execução do serviço | Durable Object (SQLite) | 1 h sem atividade (alarme) | `worker/room-do.js` |
 | Contadores agregados | Saúde/uso | Legítimo interesse | D1 `metrics` | 90 dias; sem dado pessoal | `worker/metrics.js` |

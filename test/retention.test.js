@@ -21,13 +21,13 @@ test("ranking: apaga só o que passou de 90 dias; recente fica intacto", async (
   assert.deepEqual(s.rows.map((x) => x.day).sort(), ["2026-08-28", "2026-11-01", "2026-11-26"]);
 });
 
-test("hash do IP: zerado em dias anteriores; o de HOJE continua (limite de abuso do dia)", async () => {
+test("hash do IP: zerado nas semanas que já fecharam; o da semana CORRENTE continua (limite de abuso da semana)", async () => {
   const s = memoryStore();
-  s.rows.push(row("2026-11-25"), row("2026-11-26"));
+  s.rows.push(row("2026-11-16"), row("2026-11-23"));                 // semanas: a passada e a de 2026-11-26 (segunda 23)
   const r = await runPurge(s, NOW);
   assert.equal(r.ip_hashes_cleared, 1);
-  assert.equal(s.rows.find((x) => x.day === "2026-11-25").ip_hash, "");
-  assert.equal(s.rows.find((x) => x.day === "2026-11-26").ip_hash.length, 64);
+  assert.equal(s.rows.find((x) => x.day === "2026-11-16").ip_hash, "");
+  assert.equal(s.rows.find((x) => x.day === "2026-11-23").ip_hash.length, 64);
 });
 
 test("contadores: apaga os agregados antigos", async () => {
@@ -60,6 +60,6 @@ test("D1: SQL parametrizado (sem concatenar valores), nos 4 passos, e devolve as
   assert.match(calls[0].sql, /^DELETE FROM daily_entries WHERE day < \?1$/);
   assert.match(calls[1].sql, /^UPDATE daily_entries SET ip_hash = '' WHERE day < \?1/);
   assert.equal(calls[0].args[0], cutoffDay(NOW, RETENTION_DAYS));
-  assert.equal(calls[1].args[0], "2026-11-26");
+  assert.equal(calls[1].args[0], "2026-11-23", "ip_hash: zera semanas anteriores à corrente (segunda 23/11)");
   assert.equal(calls[2].args[0], cutoffDay(NOW, METRICS_RETENTION_DAYS));
 });

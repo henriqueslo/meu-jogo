@@ -10,7 +10,7 @@ site/js/ui.js      só DOM (escape obrigatório)
 site/js/share.js   card de compartilhamento
 ```
 
-> **Status:** Desafio diário e campeonato (2–8 jogadores) implementados — ver `docs/API.md`. O duelo 1×1 foi removido. **Leilão implementado** (regras abaixo; protocolo em `docs/API.md`).
+> **Status:** Desafio semanal (antes diário) e campeonato (2–8 jogadores) implementados — ver `docs/API.md`. O duelo 1×1 foi removido. **Leilão implementado** (regras abaixo; protocolo em `docs/API.md`).
 
 ## Modos sugeridos (do mais barato ao mais rico)
 
@@ -70,4 +70,8 @@ Substituiu o antigo duelo 1×1 como segundo modo do bloco Multiplayer (cartão �
 
 ## Ofertas do draft no campeonato
 
-Cada jogador tem o SEU sorteio de ofertas (seed derivada da seed da sala + a vaga dele), então os elencos não saem iguais. O desafio diário continua com a mesma seed para todos (é a graça dele). Salas guardadas antes desta regra (sem o campo `porJogador`) mantêm o sorteio único até acabarem.
+Cada jogador tem o SEU sorteio de ofertas (seed derivada da seed da sala + a vaga dele), então os elencos não saem iguais. O desafio semanal continua com a mesma seed para todos (é a graça dele).
+
+## Quem já caiu continua assistindo (sem spoiler)
+
+No campeonato e no leilão, quem não joga a etapa (foi eliminado no suíço ou nos playoffs) **assiste ao vivo às partidas dos outros jogadores humanos** da sala, com a etiqueta "amigo". Enquanto a transmissão roda, os outros jogos e a classificação ficam cobertos, e na final o resultado do campeonato só é liberado ("Ver o resultado") quando a partida do amigo termina. Se houver mais de um amigo jogando, as partidas rodam juntas e tudo é revelado quando a última acaba. Se nenhum humano joga a etapa, não há o que esconder e o resultado aparece direto. Com "reduzir movimento" ligado, não há transmissão (resultado na hora), como no resto do jogo. Salas guardadas antes desta regra (sem o campo `porJogador`) mantêm o sorteio único até acabarem.

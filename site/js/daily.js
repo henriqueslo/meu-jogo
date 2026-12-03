@@ -1,9 +1,10 @@
-/* Cliente da API do Desafio do Dia. Tudo opcional: se a API não existir
- * (deploy só estático) ou falhar, o jogo livre continua igual. */
-const API = "/api/v1/daily";
-let memoryId = null;
+/* Cliente da API do Desafio Semanal. Tudo opcional: se a API não existir
+ * (deploy só estático) ou falhar, o jogo livre continua igual.
+ * A semana vira na segunda 00:00 de Brasília. O login do Google (google-login.js) dá o "id_token" que vai nos POSTs;
+ * ele nunca é guardado no navegador. Nomes internos ("daily", day) ficaram do tempo do desafio diário: "day" é a SEGUNDA da semana. */
+const API = "/api/v1/weekly";
 
-/* `fresh`: ignora o cache do navegador (a API deixa a seed 60 s em cache; depois da meia-noite queremos a de hoje já). */
+/* `fresh`: ignora o cache do navegador (a API deixa a seed 60 s em cache; depois da virada queremos a da semana nova já). */
 export async function fetchDaily({ fresh = false } = {}) {
   try {
     const r = await fetch(API, { headers: { accept: "application/json" }, ...(fresh ? { cache: "no-store" } : {}) });
@@ -14,43 +15,42 @@ export async function fetchDaily({ fresh = false } = {}) {
   } catch { return null; }
 }
 
-/* O dia do desafio, no fuso de São Paulo (vira à meia-noite do Brasil, como no servidor). */
+/* O dia no fuso de São Paulo. */
 export function saoPauloDay(now = new Date()) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
-/* A página ficou aberta de um dia para o outro: o desafio que ela guardou já não é o de hoje. */
-export const diaMudou = (daily, now = new Date()) => !!daily && daily.day !== saoPauloDay(now);
-
-/* Identidade anônima: UUID aleatório do navegador. Não é conta e não carrega dado pessoal. */
-export function playerId() {
-  try {
-    let id = localStorage.getItem("ml_player_id");
-    if (!id) { id = crypto.randomUUID(); localStorage.setItem("ml_player_id", id); }
-    return id;
-  } catch { return (memoryId ??= crypto.randomUUID()); }
+/* A semana do desafio (a data da segunda-feira), igual ao servidor. */
+export function semanaDe(now = new Date()) {
+  const meioDia = Date.parse(`${saoPauloDay(now)}T12:00:00Z`);
+  return new Date(meioDia - ((new Date(meioDia).getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10);
 }
+/* A página ficou aberta de uma semana para a outra: o desafio que ela guardou já não é o desta semana. */
+export const diaMudou = (daily, now = new Date()) => !!daily && daily.day !== semanaDe(now);
 
-export function playedToday(day) { try { return localStorage.getItem("ml_played") === day; } catch { return false; } }
-export function markPlayed(day) { try { localStorage.setItem("ml_played", day); } catch { /* sem storage: servidor ainda bloqueia (409) */ } }
+export function playedToday(week) { try { return localStorage.getItem("ml_played") === week; } catch { return false; } }
+export function markPlayed(week) { try { localStorage.setItem("ml_played", week); } catch { /* sem storage: o servidor ainda bloqueia (409) */ } }
 
-/* Envia só as ESCOLHAS; o servidor re-simula e decide o resultado. */
-export async function submitEntry({ teamName, style, draft }) {
+const postJson = async (path, body) => {
   try {
-    const r = await fetch(`${API}/entries`, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ player_id: playerId(), team_name: teamName, style, draft }),
-    });
+    const r = await fetch(`${API}/${path}`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    return r.ok ? { ok: true, rank: j.rank, capped: !!j.rank_capped, entry: j.entry }
+    return r.ok ? { ok: true, status: r.status, ...j }
       : { ok: false, status: r.status, detail: j.detail ?? "Erro ao enviar.", slug: String(j.type ?? "").split("/").pop() };   // slug: o motivo (ex.: invalid-draft)
-  } catch { return { ok: false, status: 0, detail: "Sem conexão com o servidor." }; }
+  } catch { return { ok: false, status: 0, detail: "Sem conexão com o servidor.", slug: "" }; }
+};
+
+/* Envia só as ESCOLHAS (com o login); o servidor re-simula e decide o resultado. */
+export async function submitEntry({ teamName, style, draft, idToken }) {
+  const r = await postJson("entries", { id_token: idToken, team_name: teamName, style, draft });
+  return r.ok ? { ok: true, rank: r.rank, capped: !!r.rank_capped, entry: r.entry } : r;
 }
+/* A conta já jogou esta semana? (não grava nada) */
+export const minhaSituacao = (idToken) => postJson("me", { id_token: idToken });
 
 /* `fresh`: ignora o cache do navegador (a API deixa a resposta 30 s em cache; quem acabou de enviar quer se ver já). */
 export async function fetchBoard(day, limit = 10, { fresh = false } = {}) {
   try {
-    const r = await fetch(`${API}/leaderboard?day=${encodeURIComponent(day)}&limit=${limit}`, { headers: { accept: "application/json" }, ...(fresh ? { cache: "no-store" } : {}) });
+    const r = await fetch(`${API}/leaderboard?week=${encodeURIComponent(day)}&limit=${limit}`, { headers: { accept: "application/json" }, ...(fresh ? { cache: "no-store" } : {}) });
     return r.ok ? (await r.json()).data : null;
   } catch { return null; }
 }
@@ -67,7 +67,7 @@ export function topFiveHTML(rows, esc) {
 
 /* `esc` vem do ui.js: nomes de outros jogadores são dado não confiável. */
 export function boardHTML(rows, esc) {
-  if (!rows || !rows.length) return `<p style="color:var(--dim); font-size:13px;">Ainda ninguém no ranking de hoje.</p>`;
+  if (!rows || !rows.length) return `<p style="color:var(--dim); font-size:13px;">Ainda ninguém no ranking desta semana.</p>`;
   return rows.map((r) => `<div class="card row" style="padding:8px 12px;">
     <span><b class="mono">#${r.rank}</b> ${esc(r.team_name)}
       <small style="color:var(--dim);"> · ${tierHTML(r.tier)} · ${r.wins}-${r.losses} · força ${r.forca}</small></span></div>`).join("");

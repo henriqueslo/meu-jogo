@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ROLES } from "../site/js/data.js";
 import { createStreams, pickRandomLineups, verifyDraft } from "../site/js/engine.js";
-import { handle, memoryStore, seedForDay, dayOf } from "../worker/handler.js";
+import { handle, memoryStore, seedForWeek, weekOf, dayOf } from "../worker/handler.js";
+import { FAKE, CLIENT_ID, tok } from "./fake-login.js";
 
-const env = { DAILY_SECRET: "test-secret-0123456789" };
+const env = { DAILY_SECRET: "test-secret-0123456789", GOOGLE_CLIENT_ID: CLIENT_ID };
 const NOW = new Date("2026-08-10T15:00:00Z");
-const DAY = dayOf(NOW);
-const SEED = await seedForDay(DAY, env);                       // a seed do dia é calculada com HMAC (assíncrono)
-const uuid = () => crypto.randomUUID();
+const DAY = weekOf(NOW);                                        // a semana (segunda-feira): 2026-08-10
+const SEED = await seedForWeek(DAY, env);                      // a seed da semana é calculada com HMAC (assíncrono)
 
 /* Joga um draft honesto como o cliente faria, usando `refreshPlan` atualizações por vaga (a soma não pode passar de 3). */
 function honestDraft(seed, refreshPlan = [0, 1, 2, 0, 0]) {                  // 3 atualizações no jogo inteiro
@@ -27,8 +27,8 @@ function honestDraft(seed, refreshPlan = [0, 1, 2, 0, 0]) {                  // 
   return draft;
 }
 const post = (body, store, headers = {}, raw) =>
-  handle(new Request("http://x/api/v1/daily/entries", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4", ...headers }, body: raw ?? JSON.stringify(body) }), env, store, NOW);
-const entry = (over = {}) => ({ player_id: uuid(), team_name: "Falcons BR", style: "rush", draft: honestDraft(SEED), ...over });
+  handle(new Request("http://x/api/v1/daily/entries", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "1.2.3.4", ...headers }, body: raw ?? JSON.stringify(body) }), env, store, NOW, FAKE);
+const entry = (over = {}) => ({ id_token: tok(), team_name: "Falcons BR", style: "rush", draft: honestDraft(SEED), ...over });
 
 test("verifyDraft aceita draft honesto e devolve picks por papel", () => {
   const picks = verifyDraft(SEED, honestDraft(SEED));
@@ -43,13 +43,16 @@ test("verifyDraft rejeita: escolha fora da oferta, refreshes>3, tamanho errado",
   assert.throws(() => verifyDraft(seed, null));
 });
 
-test("GET /daily devolve a seed do dia (estável no dia, muda com o segredo)", async () => {
+test("GET /daily devolve a seed da semana (estável na semana, muda com o segredo)", async () => {
   const get = (e) => handle(new Request("http://x/api/v1/daily"), e, memoryStore(), NOW).then((r) => r.json());
   const a = await get(env), b = await get(env), c = await get({ DAILY_SECRET: "outro-segredo-0123456789" });
+  const d = await (await handle(new Request("http://x/api/v1/daily"), env, memoryStore(), new Date("2026-08-16T23:00:00Z"))).json();
+  assert.equal(d.seed, a.seed, "domingo ainda é a mesma semana"); assert.equal(a.week, DAY); assert.equal(a.google_client_id, CLIENT_ID);
+  assert.equal(a.ends_at, "2026-08-17T03:00:00.000Z", "fecha domingo 23:59:59 de Brasília");
   assert.equal(a.seed, b.seed); assert.notEqual(a.seed, c.seed); assert.equal(a.day, DAY);
 });
 
-test("POST válido: 201, re-simulado no servidor, sem vazar player_id/ip", async () => {
+test("POST válido: 201, re-simulado no servidor, sem vazar player_id/ip nem a conta Google", async () => {
   const store = memoryStore();
   const r = await post(entry(), store);
   assert.equal(r.status, 201);
@@ -57,6 +60,8 @@ test("POST válido: 201, re-simulado no servidor, sem vazar player_id/ip", async
   assert.ok(j.rank >= 1 && j.entry.tier >= 1 && j.entry.team_name === "Falcons BR");
   assert.equal(j.entry.ip_hash, undefined); assert.equal(j.entry.player_id, undefined);
   assert.equal(store.rows[0].ip_hash.length, 64); assert.ok(!JSON.stringify(store.rows).includes("1.2.3.4"));
+  assert.match(store.rows[0].player_id, /^[0-9a-f]{32}$/, "da conta só fica o código embaralhado");
+  assert.ok(!JSON.stringify(store.rows).includes("@gmail.com"), "e-mail NÃO é guardado");
 });
 
 test("resultado é determinístico: mesmo draft/estilo => mesmo resultado", async () => {
@@ -72,11 +77,11 @@ test("cliente não forja resultado nem rating (campos extras ignorados)", async 
   assert.equal(r.status, 201); assert.ok(j.entry.forca > 40);
 });
 
-test("422: draft forjado, nome inválido, estilo inválido, uuid inválido", async () => {
+test("422: draft forjado, nome inválido, estilo inválido", async () => {
   const s = memoryStore(), d = entry().draft;
   for (const bad of [
     entry({ draft: d.map((x, i) => (i === 0 ? { ...x, lineupId: "fake" } : x)) }),
-    entry({ team_name: "<>" }), entry({ style: "hack" }), entry({ player_id: "123" }), entry({ draft: "x" }),
+    entry({ team_name: "<>" }), entry({ style: "hack" }), entry({ draft: "x" }),
   ]) {
     const r = await post(bad, s);
     assert.equal(r.status, 422); assert.match(r.headers.get("content-type"), /problem\+json/);
@@ -85,15 +90,31 @@ test("422: draft forjado, nome inválido, estilo inválido, uuid inválido", asy
   assert.equal(s.rows.length, 0);
 });
 
-test("409 ao repetir o mesmo player_id no mesmo dia", async () => {
-  const s = memoryStore(), e = entry();
-  assert.equal((await post(e, s)).status, 201);
-  assert.equal((await post(e, s)).status, 409);
+test("401 sem login do Google (ou token inválido); 503 se o login não estiver configurado; nada é gravado", async () => {
+  const s = memoryStore();
+  for (const id_token of [undefined, "", "x.y.z", 42]) {
+    const r = await post(entry({ id_token }), s);
+    assert.equal(r.status, 401); assert.match((await r.json()).type, /login-required$/);
+  }
+  const semId = await handle(new Request("http://x/api/v1/weekly/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(entry()) }), { DAILY_SECRET: env.DAILY_SECRET }, s, NOW, FAKE);
+  assert.equal(semId.status, 503);
+  assert.equal(s.rows.length, 0);
 });
 
-test("429 após 5 participações da mesma rede no dia", async () => {
+test("409 ao repetir a MESMA conta Google na mesma semana (mesmo em outro dia ou outra rede)", async () => {
+  const s = memoryStore(), conta = tok();
+  assert.equal((await post(entry({ id_token: conta }), s)).status, 201);
+  assert.equal((await post(entry({ id_token: conta }), s, { "cf-connecting-ip": "5.5.5.5" })).status, 409);
+  const sabado = await handle(new Request("http://x/api/v1/weekly/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(entry({ id_token: conta })) }), env, s, new Date("2026-08-15T15:00:00Z"), FAKE);
+  assert.equal(sabado.status, 409, "1 participação por SEMANA");
+  const semanaQueVem = await handle(new Request("http://x/api/v1/weekly/entries", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(entry({ id_token: conta, draft: honestDraft(await seedForWeek("2026-08-17", env)) })) }), env, s, new Date("2026-08-17T15:00:00Z"), FAKE);
+  assert.equal(semanaQueVem.status, 201, "na semana seguinte a conta joga de novo");
+});
+
+
+test("429 após 10 participações da mesma rede na semana", async () => {
   const s = memoryStore();
-  for (let i = 0; i < 5; i++) assert.equal((await post(entry(), s)).status, 201);
+  for (let i = 0; i < 10; i++) assert.equal((await post(entry(), s)).status, 201);
   const r = await post(entry(), s);
   assert.equal(r.status, 429); assert.equal(r.headers.get("retry-after"), "3600");
 });
@@ -101,7 +122,7 @@ test("429 após 5 participações da mesma rede no dia", async () => {
 test("400/413/415: JSON inválido, corpo grande, content-type errado", async () => {
   const s = memoryStore();
   assert.equal((await post(null, s, {}, "{nope")).status, 400);
-  assert.equal((await post(null, s, {}, JSON.stringify({ a: "x".repeat(5000) }))).status, 413);
+  assert.equal((await post(null, s, {}, JSON.stringify({ a: "x".repeat(9000) }))).status, 413);
   assert.equal((await post(null, s, { "content-type": "text/plain" }, "{}")).status, 415);
 });
 
@@ -136,7 +157,7 @@ test("404/405 em problem+json; erro interno não vaza detalhe", async () => {
   assert.equal(r.status, 500); assert.ok(!(await r.text()).includes("segredo-interno"));
 });
 
-/* ---- cache: o navegador reaproveita /daily por até 60 s, mas nunca atravessa a meia-noite do Brasil ---- */
+/* ---- cache: o navegador reaproveita /daily por até 60 s, mas nunca atravessa a virada da semana (segunda 00:00 do Brasil) ---- */
 const getDaily = (now) => handle(new Request("http://x/api/v1/daily"), env, memoryStore(), now);
 test("GET /daily: cache curto (60 s) para não gastar uma invocação do Worker a cada visita", async () => {
   const r = await getDaily(NOW);
@@ -144,14 +165,15 @@ test("GET /daily: cache curto (60 s) para não gastar uma invocação do Worker 
   assert.equal((await r.json()).day, DAY);
 });
 
-test("GET /daily: perto da meia-noite o cache acaba junto com o dia (a seed nunca fica velha)", async () => {
-  const antes = (seg) => new Date(Date.parse("2026-08-11T03:00:00Z") - seg * 1000);       // 00:00 de 11/08 em São Paulo (UTC-3) menos `seg`
+test("GET /daily: perto da virada o cache acaba junto com a semana (a seed nunca fica velha)", async () => {
+  const antes = (seg) => new Date(Date.parse("2026-08-17T03:00:00Z") - seg * 1000);       // segunda 17/08 00:00 em São Paulo (UTC-3) menos `seg`
+  assert.equal((await getDaily(new Date("2026-08-11T02:59:50Z"))).headers.get("cache-control"), "public, max-age=60", "virada de DIA no meio da semana não corta o cache");
   assert.equal((await getDaily(antes(30))).headers.get("cache-control"), "public, max-age=30");
   assert.equal((await getDaily(antes(1))).headers.get("cache-control"), "public, max-age=1");
   assert.equal((await getDaily(antes(90))).headers.get("cache-control"), "public, max-age=60");
   const r = await getDaily(antes(30));
-  assert.equal((await r.json()).day, "2026-08-10", "ainda é o dia 10 aos 30 s da virada");
-  assert.equal(dayOf(antes(-1)), "2026-08-11");
+  assert.equal((await r.json()).day, "2026-08-10", "ainda é a semana de 10/08 aos 30 s da virada");
+  assert.equal(dayOf(antes(-1)), "2026-08-17"); assert.equal(weekOf(antes(-1)), "2026-08-17");
 });
 
 test("erros e envios continuam sem cache; o ranking continua com 30 s", async () => {

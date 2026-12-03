@@ -1,6 +1,6 @@
 # Minha LineUp
 
-Jogo de navegador: monte uma lineup de CS com jogadores históricos, escolha o estilo e dispute um Major (suíço + playoffs). Tem Desafio diário com ranking, campeonato e leilão multiplayer.
+Jogo de navegador: monte uma lineup de CS com jogadores históricos, escolha o estilo e dispute um Major (suíço + playoffs). Tem Desafio semanal com ranking (login com Google, uma tentativa por pessoa), campeonato e leilão multiplayer.
 
 ## Como o projeto é organizado
 

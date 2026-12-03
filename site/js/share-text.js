@@ -1,6 +1,6 @@
 /* Textos de compartilhar, UM POR MODO — funções puras (sem DOM, sem relógio), então dá para testar cada frase.
  *   - modo rápido: o time e a campanha de quem jogou sozinho;
- *   - desafio diário: o dia, a posição no ranking e o convite para jogar o MESMO draft;
+ *   - desafio semanal: a semana, a posição no ranking e o convite para jogar o MESMO draft;
  *   - campeonato e leilão (salas): um resumo da SALA, com a posição de cada amigo, e não só o resultado individual.
  * Nomes de time vêm de outros jogadores: aqui entram só em texto puro (o compartilhamento não interpreta HTML).
  * O leilão nunca diz "campeonato" (é o torneio dele): os dois modos de sala têm vocabulário próprio. */
@@ -19,19 +19,19 @@ export function soloShare({ team, wins, losses, perfeito, champion, playoffs, li
   return `${abertura}\n${desafio}\n\n${linhaSuico(wins, losses)}\nLineUp: ${nicks(lineup)}${rodape(url, "Monte o seu")}`;
 }
 
-/* ------------------------------ desafio diário ------------------------------ */
+/* ------------------------------ desafio semanal ------------------------------ */
 /* "2026-12-01" → "01/12"; qualquer outra coisa volta como veio. */
 export const diaCurto = (dia) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(String(dia)); return m ? `${m[2]}/${m[1]}` : String(dia); };
 
 export function dailyShare({ team, wins, losses, perfeito, champion, playoffs, lineup, url, day, rank = null, capped = false }) {
-  const topo = `📅 DESAFIO DIÁRIO · ${diaCurto(day)}`;
-  const posicao = rank ? `\n📊 ${capped ? "Além do" : "Estou em"} #${capped ? rank - 1 : rank} no ranking de hoje` : "";
+  const topo = `📅 DESAFIO SEMANAL · semana de ${diaCurto(day)}`;
+  const posicao = rank ? `\n📊 ${capped ? "Além do" : "Estou em"} #${capped ? rank - 1 : rank} no ranking da semana` : "";
   let abertura;
-  if (perfeito) abertura = `💎🏆 ${team}: MAJOR PERFEITO no desafio de hoje, sem perder um mapa!`;
-  else if (champion) abertura = `🏆 ${team} foi CAMPEÃO no desafio de hoje!`;
-  else if (playoffs) abertura = `🎯 ${team} chegou aos playoffs no desafio de hoje.`;
-  else abertura = `❌ ${team} caiu na Primeira Fase (${wins}-${losses}) no desafio de hoje.`;
-  return `${topo}\n${abertura}${posicao}\n\n${linhaSuico(wins, losses)}\nLineUp: ${nicks(lineup)}\n\nTodo mundo recebe o MESMO draft hoje. Consegue me superar?${rodape(url, "Jogue o desafio")}`;
+  if (perfeito) abertura = `💎🏆 ${team}: MAJOR PERFEITO no desafio da semana, sem perder um mapa!`;
+  else if (champion) abertura = `🏆 ${team} foi CAMPEÃO no desafio da semana!`;
+  else if (playoffs) abertura = `🎯 ${team} chegou aos playoffs no desafio da semana.`;
+  else abertura = `❌ ${team} caiu na Primeira Fase (${wins}-${losses}) no desafio da semana.`;
+  return `${topo}\n${abertura}${posicao}\n\n${linhaSuico(wins, losses)}\nLineUp: ${nicks(lineup)}\n\nTodo mundo recebe o MESMO draft a semana toda. Consegue me superar?${rodape(url, "Jogue o desafio")}`;
 }
 
 /* ------------------------------ salas: campeonato e leilão ------------------------------ */

@@ -62,7 +62,7 @@ for (const tema of TEMAS) {
 
     test("páginas informativas (ranking, sobre, apoie): só o coração do banner de apoio", async ({ page }) => {
       for (const p of ["/ranking", "/sobre", "/apoie", "/funcoes", "/majors", "/formato-suico", "/privacidade", "/termos"]) {
-        await page.route("**/api/v1/daily**", (r) => r.fulfill({ json: { day: "2026-12-01", seed: 1, data: [] } }));
+        await page.route("**/api/v1/weekly**", (r) => r.fulfill({ json: { day: "2026-12-01", seed: 1, data: [] } }));
         await page.goto(p);
         expect(await emojisNaTela(page), p).toEqual([]);
       }

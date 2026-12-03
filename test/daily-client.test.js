@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchBoard, topFiveHTML, fetchDaily, submitEntry, saoPauloDay, diaMudou } from "../site/js/daily.js";
+import { fetchBoard, topFiveHTML, fetchDaily, submitEntry, saoPauloDay, diaMudou, semanaDe, minhaSituacao } from "../site/js/daily.js";
 
 /* fetch de mentira: guarda o que o cliente pediu. */
 function stubFetch(data = []) {
@@ -9,10 +9,10 @@ function stubFetch(data = []) {
   return calls;
 }
 
-test("fetchBoard pede o dia e o limite pedidos", async () => {
+test("fetchBoard pede a semana e o limite pedidos", async () => {
   const calls = stubFetch();
   await fetchBoard("2026-11-27", 5);
-  assert.match(calls[0].url, /day=2026-11-27/); assert.match(calls[0].url, /limit=5/);
+  assert.match(calls[0].url, /\/api\/v1\/weekly\/leaderboard\?week=2026-11-27/); assert.match(calls[0].url, /limit=5/);
 });
 
 test("fetchBoard({ fresh: true }) ignora o cache do navegador (o servidor deixa a resposta 30 s em cache)", async () => {
@@ -50,7 +50,7 @@ test("saoPauloDay: o dia do desafio vira à meia-noite de São Paulo (03:00 UTC)
 test("diaMudou: só é verdade quando o dia do desafio guardado não é o de hoje (e sem desafio não há o que renovar)", () => {
   const agora = new Date("2026-08-10T15:00:00Z");
   assert.equal(diaMudou({ day: "2026-08-10" }, agora), false);
-  assert.equal(diaMudou({ day: "2026-08-09" }, agora), true);
+  assert.equal(diaMudou({ day: "2026-08-03" }, agora), true);
   assert.equal(diaMudou(null, agora), false);
   assert.equal(diaMudou(undefined, agora), false);
 });
@@ -88,3 +88,22 @@ test("topFiveHTML: com menos de 5 no ranking completa com 'vaga aberta' (a lista
   assert.match(html, /#3<\/b><span class="t5-name">Vaga aberta/); assert.match(html, /#5/);
   assert.equal((topFiveHTML([], esc).match(/class="vago"/g) || []).length, 5);
 }); 
+
+test("semanaDe: a semana é a segunda-feira (igual ao servidor) e diaMudou compara semanas", () => {
+  assert.equal(semanaDe(new Date("2026-11-30T02:59:59Z")), "2026-11-23", "domingo 23:59:59 em Brasília");
+  assert.equal(semanaDe(new Date("2026-11-30T03:00:00Z")), "2026-11-30");
+  assert.equal(semanaDe(new Date("2026-12-03T15:00:00Z")), "2026-11-30");
+  assert.equal(diaMudou({ day: "2026-11-30" }, new Date("2026-12-06T23:00:00Z")), false, "a semana toda vale o mesmo desafio");
+  assert.equal(diaMudou({ day: "2026-11-30" }, new Date("2026-12-07T03:00:00Z")), true);
+});
+
+test("submitEntry e minhaSituacao mandam o login (id_token) no corpo, nunca na URL", async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), body: JSON.parse(init.body) }); return { ok: true, status: 200, json: async () => ({ week: "2026-11-30", submitted: false, pos: 2 }) }; };
+  await submitEntry({ teamName: "T", style: "rush", draft: [], idToken: "tok:a" });
+  assert.deepEqual(await minhaSituacao("tok:a"), { ok: true, status: 200, week: "2026-11-30", submitted: false, pos: 2 });
+  assert.deepEqual(calls.map((c) => c.url), ["/api/v1/weekly/entries", "/api/v1/weekly/me"]);
+  for (const c of calls) { assert.equal(c.body.id_token, "tok:a"); assert.ok(!c.url.includes("tok")); }
+  globalThis.fetch = async () => { throw new Error("offline"); };
+  assert.deepEqual(await minhaSituacao("x"), { ok: false, status: 0, detail: "Sem conexão com o servidor.", slug: "" });
+});

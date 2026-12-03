@@ -195,7 +195,7 @@ export class Draft {
   }
 }
 
-/* actions de um Draft -> log do Desafio diário: [{ refreshes, lineupId, nick }] (o que verifyDraft confere). */
+/* actions de um Draft -> log do Desafio semanal: [{ refreshes, lineupId, nick }] (o que verifyDraft confere). */
 export function actionsToLog(actions) {
   const log = [];
   let refreshes = 0;

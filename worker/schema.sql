@@ -1,8 +1,9 @@
 -- Cloudflare D1. Aplicar com: wrangler d1 execute minhalineup --file=worker/schema.sql
--- Não guarda IP (só hash com sal diário) nem nenhum dado pessoal além do nome de time escolhido.
+-- Não guarda IP (só hash com sal da semana). Do login com Google, só um código embaralhado (HMAC do número da conta).
+-- Nenhum nome, foto ou e-mail é guardado.
 CREATE TABLE IF NOT EXISTS daily_entries (
-  day         TEXT    NOT NULL,            -- YYYY-MM-DD (America/Sao_Paulo)
-  player_id   TEXT    NOT NULL,            -- UUID anônimo gerado no navegador
+  day         TEXT    NOT NULL,            -- a SEMANA: data da segunda-feira, YYYY-MM-DD (America/Sao_Paulo)
+  player_id   TEXT    NOT NULL,            -- HMAC(segredo, conta Google) em hex; entradas antigas: UUID do navegador
   team_name   TEXT    NOT NULL,
   style       TEXT    NOT NULL,
   forca       INTEGER NOT NULL,
