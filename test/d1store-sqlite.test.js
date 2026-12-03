@@ -91,12 +91,14 @@ test("purge de verdade: apaga ranking > 90 dias, zera ip_hash de semanas anterio
   await s.count("2026-08-27", "x"); await s.count("2026-08-28", "x");
   const ins = db.sqlite.prepare("INSERT INTO rate_limits (key, n, created_at) VALUES (?, 1, ?)");
   ins.run("velha", "2026-11-26T12:59:59.000Z"); ins.run("nova", "2026-11-26T13:00:01.000Z");     // corte: agora - 2 h = 13:00:00Z
+  await s.markStart("2026-11-16", "a", "2026-11-17T10:00:00Z"); await s.markStart("2026-11-23", "b", "2026-11-24T10:00:00Z");
   const r = await runPurge(s, NOW);
-  assert.deepEqual(r, { entries_deleted: 1, ip_hashes_cleared: 2, metrics_deleted: 1, rate_limits_deleted: 1 });
+  assert.deepEqual(db.sqlite.prepare("SELECT week FROM weekly_starts").all().map((x) => x.week), ["2026-11-23"], "tentativa de semana fechada some");
+  assert.deepEqual(r, { entries_deleted: 1, ip_hashes_cleared: 2, metrics_deleted: 1, rate_limits_deleted: 1, starts_deleted: 1 });
   const rows = db.sqlite.prepare("SELECT day, ip_hash FROM daily_entries ORDER BY day").all().map((x) => ({ ...x }));
   assert.deepEqual(rows, [{ day: "2026-08-28", ip_hash: "" }, { day: "2026-11-16", ip_hash: "" }, { day: "2026-11-23", ip_hash: "esta-semana" }]);
   assert.deepEqual(db.sqlite.prepare("SELECT key FROM rate_limits").all().map((x) => x.key), ["nova"]);
-  assert.deepEqual(await runPurge(s, NOW), { entries_deleted: 0, ip_hashes_cleared: 0, metrics_deleted: 0, rate_limits_deleted: 0 }, "idempotente");
+  assert.deepEqual(await runPurge(s, NOW), { entries_deleted: 0, ip_hashes_cleared: 0, metrics_deleted: 0, rate_limits_deleted: 0, starts_deleted: 0 }, "idempotente");
 });
 
 test("o purge no SQLite e o do memoryStore dão as mesmas contagens para o mesmo cenário", async () => {

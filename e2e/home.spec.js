@@ -144,7 +144,6 @@ test.describe("celular 375px", () => {
     await g.draftAll();
     await page.getByRole("button", { name: /Disputar o Major/ }).click();
     await page.getByRole("button", { name: /Simular até o fim/ }).click();
-    await page.getByRole("button", { name: /Enviar ao ranking/ }).click();
     await expect(page.getByText(/Enviado! Você está em #6/)).toBeVisible();
     await page.route("**/api/v1/weekly/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }));   // o ranking mudou
     await page.getByRole("link", { name: /Minha LineUp/i }).click();

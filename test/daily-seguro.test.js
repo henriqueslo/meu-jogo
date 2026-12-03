@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createStreams, pickRandomLineups } from "../site/js/engine.js";
-import { handle, memoryStore, seedForWeek, weekOf, RANK_CAP } from "../worker/handler.js";
-import { FAKE, CLIENT_ID, tok } from "./fake-login.js";
+import { handle, seedForWeek, weekOf, RANK_CAP } from "../worker/handler.js";
+import { FAKE, CLIENT_ID, tok, lojaComecada } from "./fake-login.js";
 
 const env = { DAILY_SECRET: "segredo-de-teste-ALEATORIO-0123456789", GOOGLE_CLIENT_ID: CLIENT_ID };
 const NOW = new Date("2026-11-29T15:00:00Z"), DAY = weekOf(NOW);
@@ -63,9 +63,9 @@ test("F-01: seeds de 365 dias seguidos não repetem e se espalham (sem padrão �
 });
 
 test("F-01: a seed do dia que o servidor anuncia é a mesma que ele usa para conferir o draft", async () => {
-  const r = await handle(new Request("http://x/api/v1/daily"), env, memoryStore(), NOW);
+  const r = await handle(new Request("http://x/api/v1/daily"), env, lojaComecada(), NOW);
   assert.equal((await r.json()).seed, SEED);
-  assert.equal((await post(memoryStore())).status, 201);
+  assert.equal((await post(lojaComecada())).status, 201);
 });
 
 test("F-01: segredo ausente ou curto continua falhando fechado (500), agora também na seed", async () => {
@@ -76,7 +76,7 @@ test("F-01: segredo ausente ou curto continua falhando fechado (500), agora tamb
 /* ------------------------------ F-06: limite por rede e duplicata valem mesmo com requisições simultâneas ------------------------------ */
 /* Store com a latência do D1 nas LEITURAS: duas requisições simultâneas leem o mesmo estado antes de qualquer uma gravar. */
 function lentoStore(ms = 5) {
-  const base = memoryStore(), espera = () => new Promise((r) => setTimeout(r, ms));
+  const base = lojaComecada(), espera = () => new Promise((r) => setTimeout(r, ms));
   return { ...base, rows: base.rows,
     async countByIp(...a) { const n = await base.countByIp(...a); await espera(); return n; },
     async hasEntry(...a) { const n = await base.hasEntry(...a); await espera(); return n; },
@@ -111,7 +111,7 @@ test("F-06b: dois envios simultâneos do MESMO jogador: um entra (201) e o outro
 });
 
 test("F-06b: um erro de verdade do banco (não duplicata) continua sendo 500 sem vazar detalhe", async () => {
-  const store = memoryStore();
+  const store = lojaComecada();
   store.insertEntryLimited = async () => { throw new Error("disco cheio: segredo-interno"); };
   const r = await post(store);
   assert.equal(r.status, 500); assert.ok(!(await r.text()).includes("segredo-interno"));
@@ -120,7 +120,7 @@ test("F-06b: um erro de verdade do banco (não duplicata) continua sendo 500 sem
 /* ------------------------------ F-05: Content-Type exato e Origin do mesmo site ------------------------------ */
 test("F-05: só application/json de verdade passa; 'text/plain; x=application/json' e parentes dão 415", async () => {
   for (const ct of ["text/plain; x=application/json", "application/x-www-form-urlencoded; a=application/json", "multipart/form-data; boundary=application/json", "text/html;application/json", "application/jsonx"]) {
-    const store = memoryStore();
+    const store = lojaComecada();
     const r = await post(store, { headers: { "content-type": ct } });
     assert.equal(r.status, 415, ct); assert.equal(store.rows.length, 0, ct);
   }
@@ -128,12 +128,12 @@ test("F-05: só application/json de verdade passa; 'text/plain; x=application/js
 
 test("F-05: application/json com charset e caixa diferente continua valendo", async () => {
   for (const ct of ["application/json", "application/json; charset=utf-8", "Application/JSON", "application/json;charset=UTF-8"]) {
-    assert.equal((await post(memoryStore(), { headers: { "content-type": ct } })).status, 201, ct);
+    assert.equal((await post(lojaComecada(), { headers: { "content-type": ct } })).status, 201, ct);
   }
 });
 
 test("F-05: Origin de outro site é recusado (403, problem+json) e nada é gravado; mesmo site e sem Origin passam", async () => {
-  const store = memoryStore();
+  const store = lojaComecada();
   const ruim = await post(store, { headers: { origin: "https://evil.example" } });
   assert.equal(ruim.status, 403); assert.match(ruim.headers.get("content-type"), /problem\+json/); assert.equal(store.rows.length, 0);
   assert.equal((await post(store, { headers: { origin: "null" } })).status, 403, "Origin 'null' (iframe sandbox, arquivo local) também não vale");
@@ -143,20 +143,20 @@ test("F-05: Origin de outro site é recusado (403, problem+json) e nada é grava
 });
 
 test("F-05: a checagem de Origin vale só para o POST do Desafio; ler seed e ranking continua livre", async () => {
-  const get = (path) => handle(new Request("http://x" + path, { headers: { origin: "https://outro.example" } }), env, memoryStore(), NOW);
+  const get = (path) => handle(new Request("http://x" + path, { headers: { origin: "https://outro.example" } }), env, lojaComecada(), NOW);
   assert.equal((await get("/api/v1/daily")).status, 200);
   assert.equal((await get("/api/v1/daily/leaderboard")).status, 200);
 });
 
 /* ------------------------------ pacote "custo": posição no ranking com teto ------------------------------ */
 test("resposta do envio: posição exata até o teto; acima dele, rank = teto + 1 e rank_capped = true", async () => {
-  const store = memoryStore();
+  const store = lojaComecada();
   for (let i = 0; i < RANK_CAP + 20; i++) await store.insertEntry({ day: DAY, player_id: "p" + i, team_name: "T" + i, style: "rush", forca: 1, wins: 3, losses: 0, tier: 4, champion: 1, perfeito: 1, squad_json: "{}", ip_hash: "h" + i, created_at: "2026-11-29T10:00:00.000Z" });
   const j = await (await post(store, { headers: { "cf-connecting-ip": "6.6.6.6" } })).json();
   assert.equal(j.rank, RANK_CAP + 1); assert.equal(j.rank_capped, true);
 });
 
 test("resposta do envio: dentro do teto não traz rank_capped", async () => {
-  const j = await (await post(memoryStore())).json();
+  const j = await (await post(lojaComecada())).json();
   assert.equal(j.rank, 1); assert.equal(j.rank_capped, undefined);
 });

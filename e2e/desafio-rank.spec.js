@@ -15,7 +15,6 @@ async function enviar(page, resposta) {
   await g.draftAll();
   await page.getByRole("button", { name: /Disputar o Major/ }).click();
   await page.getByRole("button", { name: /Simular até o fim/ }).click();
-  await page.getByRole("button", { name: /Enviar ao ranking/ }).click();
 }
 
 test("posição dentro do teto: mostra o número exato", async ({ page }) => {

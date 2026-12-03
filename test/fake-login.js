@@ -12,3 +12,7 @@ export const FAKE = {
   },
 };
 export const tok = (sub = crypto.randomUUID()) => `tok:${sub}`;
+/* Store em memória em que toda conta já "começou" o desafio (POST /weekly/start): para os testes do envio que não são sobre a
+ * trava da tentativa. A trava em si é testada em test/semanal.test.js com o memoryStore de verdade. */
+import { memoryStore } from "../worker/handler.js";
+export const lojaComecada = () => Object.assign(memoryStore(), { async hasStart() { return true; } });

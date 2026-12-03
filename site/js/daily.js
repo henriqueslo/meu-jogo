@@ -44,8 +44,19 @@ export async function submitEntry({ teamName, style, draft, idToken }) {
   const r = await postJson("entries", { id_token: idToken, team_name: teamName, style, draft });
   return r.ok ? { ok: true, rank: r.rank, capped: !!r.rank_capped, entry: r.entry } : r;
 }
-/* A conta já jogou esta semana? (não grava nada) */
+/* A conta já começou / já jogou esta semana? (não grava nada) */
 export const minhaSituacao = (idToken) => postJson("me", { id_token: idToken });
+/* Começar o desafio: a tentativa da semana fica registrada nesta conta (começou, vale). */
+export const comecarSemanal = (idToken) => postJson("start", { id_token: idToken });
+
+/* O número da conta (sub) dentro do ID token, só para conferir na tela que o login de novo é da MESMA conta que começou.
+ * Não confere assinatura (quem confere é o servidor); token que não é JWT devolve null. */
+export function contaDoToken(token) {
+  try {
+    const p = String(token).split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(globalThis.atob(p + "=".repeat((4 - (p.length % 4)) % 4))).sub ?? null;
+  } catch { return null; }
+}
 
 /* `fresh`: ignora o cache do navegador (a API deixa a resposta 30 s em cache; quem acabou de enviar quer se ver já). */
 export async function fetchBoard(day, limit = 10, { fresh = false } = {}) {

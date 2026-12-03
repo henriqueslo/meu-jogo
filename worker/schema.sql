@@ -35,3 +35,12 @@ CREATE TABLE IF NOT EXISTS metrics (
   n    INTEGER NOT NULL,
   PRIMARY KEY (day, name)
 );
+
+-- Desafio semanal: a tentativa da conta é registrada quando ela COMEÇA o desafio (começou, vale; não dá para recomeçar).
+-- Só a semana e o código embaralhado da conta; apagada quando a semana vira (worker/retention.js).
+CREATE TABLE IF NOT EXISTS weekly_starts (
+  week       TEXT NOT NULL,                -- segunda-feira da semana
+  player_id  TEXT NOT NULL,                -- HMAC(segredo, conta Google), o mesmo de daily_entries
+  started_at TEXT NOT NULL,
+  PRIMARY KEY (week, player_id)
+);

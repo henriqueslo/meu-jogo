@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { moderateName } from "../site/js/moderation.js";
 import { sanitizeTeamName, GameError } from "../site/js/engine.js";
 import { Cup } from "../worker/cup.js";
-import { handle, memoryStore, seedForWeek, weekOf } from "../worker/handler.js";
-import { FAKE, tok } from "./fake-login.js";
+import { handle, seedForWeek, weekOf } from "../worker/handler.js";
+import { FAKE, tok, lojaComecada } from "./fake-login.js";
 import { createStreams, pickRandomLineups } from "../site/js/engine.js";
 
 const ok = (n) => assert.equal(moderateName(sanitizeTeamName(n)).ok, true, `deveria PASSAR: ${n}`);
@@ -61,7 +61,7 @@ test("servidor: campeonato recusa nome bloqueado com 'name-blocked'", () => {
 });
 
 test("servidor: desafio do dia devolve 422 para nome bloqueado e não grava nada", async () => {
-  const env = { DAILY_SECRET: "test-secret-0123456789", GOOGLE_CLIENT_ID: "x" }, NOW = new Date("2026-08-10T15:00:00Z"), store = memoryStore();
+  const env = { DAILY_SECRET: "test-secret-0123456789", GOOGLE_CLIENT_ID: "x" }, NOW = new Date("2026-08-10T15:00:00Z"), store = lojaComecada();
   const { draftRand } = createStreams(await seedForWeek(weekOf(NOW), env));
   const taken = { roles: new Set(), nicks: new Set() }, draft = [];
   for (let i = 0; i < 5; i++) {

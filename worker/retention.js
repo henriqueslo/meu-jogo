@@ -3,6 +3,7 @@
  *
  *   - ranking semanal (daily_entries): apagado após RETENTION_DAYS dias;
  *   - hash do IP (ip_hash): só serve para limitar abuso NA MESMA SEMANA; é zerado quando a semana vira;
+ *   - tentativas da semana (weekly_starts: semana + código embaralhado da conta): apagadas quando a semana vira;
  *   - contadores (metrics): agregados e sem dados pessoais; apagados após METRICS_RETENTION_DAYS dias;
  *   - rate_limits: janelas de 1 h; apagadas após 2 h;
  *   - salas (campeonato e leilão): somem sozinhas após 1 h sem atividade (alarm do Durable Object). */

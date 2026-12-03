@@ -79,5 +79,5 @@ test("fronteira dos 90 dias: o dia exatamente no corte fica; um dia antes sai; n
 });
 
 test("runPurge sem relógio explícito usa a hora atual e não lança", async () => {
-  assert.deepEqual(Object.keys(await runPurge(memoryStore())).sort(), ["entries_deleted", "ip_hashes_cleared", "metrics_deleted", "rate_limits_deleted"]);
+  assert.deepEqual(Object.keys(await runPurge(memoryStore())).sort(), ["entries_deleted", "ip_hashes_cleared", "metrics_deleted", "rate_limits_deleted", "starts_deleted"]);
 });

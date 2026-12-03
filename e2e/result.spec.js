@@ -130,9 +130,10 @@ test("o convite para o Desafio semanal leva ao draft do desafio (passando pelo l
 });
 
 /* ----------------------------- Desafio semanal: sem rejogar ----------------------------- */
-test("no Desafio semanal NÃO há 'tentar de novo' (cada um joga uma vez)", async ({ page }) => {
+test("no Desafio semanal NÃO há 'tentar de novo' nem 'montar outro time': o resultado vai sozinho ao ranking", async ({ page }) => {
   const game = new GamePage(page);
   await game.stubOnlineApi();
+  await page.route("**/api/v1/weekly/entries", (r) => r.fulfill({ status: 201, json: { rank: 4, entry: {} } }));
   await game.open(); await game.typeName("Time Teste");
   await page.getByRole("button", { name: /Jogar o desafio/ }).click();
   await game.draftAll();
@@ -140,7 +141,10 @@ test("no Desafio semanal NÃO há 'tentar de novo' (cada um joga uma vez)", asyn
   await page.getByRole("button", { name: /Simular até o fim/ }).click();
   await expect(page.locator("#screen-results.active")).toBeVisible();
   await expect(game.retry).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Enviar ao ranking/ })).toBeVisible();
+  await expect(game.playAgain).toBeHidden();
+  await expect(page.getByRole("button", { name: /Voltar ao início/ })).toBeVisible();
+  await expect(page.locator("#daily-msg")).toContainText("Enviado! Você está em #4 nesta semana");
+  await expect(page.getByRole("button", { name: /Enviar ao ranking|Tentar enviar de novo/ })).toHaveCount(0);
 });
 
 /* ----------------------------- layout ----------------------------- */
