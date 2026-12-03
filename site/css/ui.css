@@ -274,3 +274,8 @@ code{border-radius:6px;}
 .live-line{display:flex; justify-content:center; align-items:center; gap:8px; height:24px; margin-top:6px; min-width:0;}
 .live-line .ao-vivo{position:static; margin:0; flex:none; line-height:1.2;}
 .live-line .live-ticker{margin:0; height:auto; min-height:0; line-height:1.2; min-width:0;}
+
+/* Espectador (multiplayer): quem já caiu assiste ao jogo dos amigos ao vivo. Etiqueta "amigo" no lugar de "seu time", sem o destaque dourado. */
+.card.amigo{position:relative; box-shadow:inset 0 0 0 2px var(--ct); padding-top:36px;}
+.card.amigo .mine-tag{position:absolute; top:12px; right:0; background:var(--ct); color:#fff; font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; padding:3px 12px 3px 10px; clip-path:polygon(6px 0, 100% 0, 100% 100%, 0 100%);}
+.espectador-aviso{color:var(--dim); font-size:13px; margin:8px 0; padding:8px 12px; border-left:3px solid var(--ct); background:var(--panel2); border-radius:var(--r-md, 8px);}

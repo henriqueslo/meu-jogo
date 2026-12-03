@@ -58,12 +58,13 @@ const HINT = "▾ clique pra ver o K/D da partida";
 const otTxt =(m) => (m.ot ? ` <span style="color:var(--t);">· ${m.ot > 1 ? m.ot + "x " : ""}PRORROGAÇÃO</span>` : "");
 
 /* O cartão de uma partida. `m`: { a:{nome,isUser}, b:{...}, bo, winsA, winsB, winner:"A"|"B", maps:[{map,a,b,ot}] }.
+ * `tag`: etiqueta do canto ("seu time"; "amigo" quando você assiste ao jogo de outro jogador).
  * `live`: nasce coberto (placar 0×0, mapas escondidos) e é preenchido por playLive(). `details`: HTML do painel de K/D (só no solo). */
-export function matchCardHTML(m, { mine = false, mid, live = false, delay = 0, details = "" } = {}) {
+export function matchCardHTML(m, { mine = false, tag = mine ? "seu time" : "", mid, live = false, delay = 0, details = "" } = {}) {
   const lado = (s) => `${s.isUser ? "you" : ""}`;
   const cls = (side) => (live ? "" : m.winner === side ? " winner" : " loser");
-  return `<div class="card${mine ? " mine" : ""}${live ? " live" : ""}" style="${details ? "cursor:pointer; " : ""}animation-delay:${delay}ms;"${details ? ` data-toggle="${mid}"` : ""}${live ? ' data-live="1"' : ""}>
-    ${mine ? '<span class="mine-tag">seu time</span>' : ""}
+  return `<div class="card${mine ? " mine" : tag ? " amigo" : ""}${live ? " live" : ""}" style="${details ? "cursor:pointer; " : ""}animation-delay:${delay}ms;"${details ? ` data-toggle="${mid}"` : ""}${live ? ' data-live="1"' : ""}>
+    ${tag ? `<span class="mine-tag">${esc(tag)}</span>` : ""}
     <div class="row">
       <div class="${lado(m.a)}" style="font-weight:700;">${esc(m.a.nome)}</div>
       <div class="vs">Bo${m.bo}</div>

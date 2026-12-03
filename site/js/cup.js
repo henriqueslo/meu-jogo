@@ -36,16 +36,33 @@ let pendingStyle = DEFAULT_STYLE;          // o que está marcado na tela (só v
 let onExit = () => {};
 
 /* Suspense: a partida do jogador é transmitida aos poucos (site/js/suspense.js). `liveSeen` = quantas etapas já foram vistas nesta sessão
- * (quem entra ou volta com a sala em andamento não revê nada); `liveNow` vale só durante o desenho da tela; `liveRun` é a transmissão ativa. */
+ * (quem entra ou volta com a sala em andamento não revê nada); `liveNow` vale só durante o desenho da tela; `liveRun` é a transmissão ativa.
+ * ESPECTADOR: quem já foi eliminado (ou não joga a etapa) assiste ao vivo às partidas dos AMIGOS, com o resto coberto do mesmo jeito,
+ * para não levar spoiler de quem ganhou. Só numa etapa sem nenhum humano o resultado aparece direto. */
 let liveSeen = null, liveRun = null, liveNow = false;
-const mineMatch = (v) => v.events?.at(-1)?.matches?.find((m) => m.a.human === v.you.slot || m.b.human === v.you.slot);
-const liveWanted = (v) => !!v && (v.phase === "running" || v.phase === "done") && !reduzido() && liveSeen !== null && liveSeen < v.events.length && !!mineMatch(v);
-function cancelLiveMP() { const r = liveRun; liveRun = null; if (r) { liveSeen = Math.max(liveSeen ?? 0, r.len); r.ctl.skip(); } }
+const isMineOf = (v) => (m) => m.a.human === v.you.slot || m.b.human === v.you.slot;
+const temHumano = (m) => m.a.human !== null || m.b.human !== null;
+/* As partidas em destaque da etapa: a sua; se você não joga, as dos outros jogadores humanos. */
+const featuredMatches = (v) => {
+  const ms = v?.events?.at(-1)?.matches ?? [], meu = ms.filter(isMineOf(v));
+  return meu.length ? meu : ms.filter(temHumano);
+};
+const souEspectador = (v) => !(v?.events?.at(-1)?.matches ?? []).some(isMineOf(v));
+const liveWanted = (v) => !!v && (v.phase === "running" || v.phase === "done") && !reduzido() && liveSeen !== null && liveSeen < v.events.length && featuredMatches(v).length > 0;
+function cancelLiveMP() { const r = liveRun; liveRun = null; if (r) { liveSeen = Math.max(liveSeen ?? 0, r.len); r.ctls.forEach((c) => c.skip()); } }
+/* O cartão do ponto de vista de quem está em foco: o seu time ou, assistindo, o amigo (o "venceu/perdeu" do cartão é dele). */
+const focoDe = (m, slot) => (m.a.human === slot || m.b.human === slot ? slot : (m.a.human ?? m.b.human));
 const liveMatchMP = (m, slot) => ({
   a: { nome: (m.a.human !== null ? "★ " : "") + m.a.name, isUser: m.a.human === slot }, b: { nome: (m.b.human !== null ? "★ " : "") + m.b.name, isUser: m.b.human === slot },
-  bo: m.bo, winsA: m.winsA, winsB: m.winsB, winner: m.winner, minha: m.a.human === slot ? "A" : "B",
+  bo: m.bo, winsA: m.winsA, winsB: m.winsB, winner: m.winner, minha: m.a.human === focoDe(m, slot) ? "A" : "B",
   maps: m.maps.map(([map, a, b, ot]) => ({ map, a, b, ot: ot || 0 })),
 });
+/* O que o leitor de tela ouve no fim: o seu placar, ou o do amigo que você assistia. */
+function anuncio(m, slot) {
+  const ladoA = m.a.human === focoDe(m, slot), t = ladoA ? m.a : m.b;
+  const p = ladoA ? [m.winsA, m.winsB] : [m.winsB, m.winsA], venceu = (m.winner === "A") === ladoA;
+  return t.human === slot ? `${venceu ? "Vitória" : "Derrota"} ${p[0]} a ${p[1]}.` : `${t.name} ${venceu ? "venceu" : "perdeu"} ${p[0]} a ${p[1]}.`;
+}
 
 /* Leilão: o que a pessoa digita e o relógio do cliente (o servidor diz quanto falta; o resto é contagem local). */
 let bidText = "", lastKey = null, lastIdx = null;
@@ -158,18 +175,20 @@ function render() {
   if (leilaoAberto) { const input = $("bid-input"); if (input) { input.value = bidText; validateBid(); } tickTimer(); }
 }
 
+/* Transmite todas as partidas em destaque ao mesmo tempo; o resto só aparece quando a ÚLTIMA delas termina (ou é pulada). */
 function startLiveMP(c) {
-  const card = c.querySelector("[data-live]"), v = view, len = v.events.length;
-  if (!card) { liveSeen = len; return; }
-  const m = mineMatch(v);
-  const ctl = playLive(card, liveMatchMP(m, v.you.slot), { onDone: () => {
-    if (!liveRun || liveRun.len !== len) return;
+  const cards = [...c.querySelectorAll("[data-live]")], v = view, len = v.events.length, ms = featuredMatches(v);
+  if (!cards.length) { liveSeen = len; return; }
+  let faltam = cards.length;
+  const run = { len, ctls: [] };
+  const fim = () => {
+    if (liveRun !== run || --faltam > 0) return;
     liveRun = null; liveSeen = len; revelaCapas(c);
     c.querySelectorAll("#cup-advance,#cup-result").forEach((b) => { b.disabled = false; });
-    const eu = m.a.human === v.you.slot ? [m.winsA, m.winsB] : [m.winsB, m.winsA], venceu = (m.winner === "A") === (m.a.human === v.you.slot);
-    const an = $("live-announce"); if (an) an.textContent = `${venceu ? "Vitória" : "Derrota"} ${eu[0]} a ${eu[1]}.`;
-  } });
-  liveRun = { len, ctl };
+    const an = $("live-announce"); if (an) an.textContent = ms.map((m) => anuncio(m, v.you.slot)).join(" ");
+  };
+  liveRun = run;
+  cards.forEach((card, i) => run.ctls.push(playLive(card, liveMatchMP(ms[i], v.you.slot), { onDone: fim })));
 }
 
 const playersHTML = (v, withProgress) => `<div class="card" style="padding:8px 12px;">${v.players.map((p, i) => `
@@ -249,23 +268,24 @@ function campaignHTML(v) {
   });
 }
 
-/* A etapa: o seu jogo inteiro; os outros recolhidos (ou abertos, se você nem jogou). */
+/* A etapa: o seu jogo inteiro; os outros recolhidos (ou abertos, se você nem jogou).
+ * Espectador, durante a transmissão: os jogos dos amigos em destaque, ao vivo; o resto coberto. */
 function roundHTML(v, ev) {
-  const isMine = (m) => m.a.human === v.you.slot || m.b.human === v.you.slot;
-  const mine = ev.matches.filter(isMine), others = ev.matches.filter((m) => !isMine(m));
+  const espectador = liveNow && souEspectador(v);
+  const mine = liveNow ? featuredMatches(v) : ev.matches.filter(isMineOf(v)), others = ev.matches.filter((m) => !mine.includes(m));
   const nm = (t) => `${t.human !== null ? "★ " : ""}${esc(t.name)}`;
-  const card = (m) => matchCardHTML(liveMatchMP(m, v.you.slot), { mine: true, live: liveNow });
+  const card = (m) => matchCardHTML(liveMatchMP(m, v.you.slot), espectador ? { tag: "amigo", live: true } : { mine: true, live: liveNow });
   const row = (m) => `<li><span class="${m.winner === "A" ? "w" : ""}">${nm(m.a)}</span><b class="mono">${m.winsA}×${m.winsB}</b><span class="${m.winner === "B" ? "w" : ""}">${nm(m.b)}</span></li>`;
   const label = mine.length ? `Ver os outros ${others.length} ${others.length === 1 ? "jogo" : "jogos"}` : `Jogos da etapa (${others.length})`;
   const outros = others.length ? `<details class="others"${mine.length ? "" : " open"}><summary>${label}</summary><ul>${others.map(row).join("")}</ul></details>` : "";
-  return mine.map(card).join("") + (liveNow && outros ? spoilHTML(outros, "Os outros jogos aparecem quando a sua partida terminar") : outros);
+  return mine.map(card).join("") + (liveNow && outros ? spoilHTML(outros, espectador ? "Os outros jogos aparecem quando a partida dos amigos terminar" : "Os outros jogos aparecem quando a sua partida terminar") : outros);
 }
 
 /* A etapa em três partes (título, campanha, jogos): a grade do desktop põe a campanha na lateral. */
 function eventParts(v) {
   const ev = v.events.at(-1);
   if (!ev) return { title: "", camp: "", round: `<p style="color:var(--dim);">Tudo pronto. Clique em avançar para jogar a 1ª rodada.</p>` };
-  const camp = () => (liveNow ? spoilHTML(campaignHTML(v), "Sua campanha atualiza quando a partida terminar") : campaignHTML(v));
+  const camp = () => (liveNow && !souEspectador(v) ? spoilHTML(campaignHTML(v), "Sua campanha atualiza quando a partida terminar") : campaignHTML(v));
   const title = `<div class="stage-label">${ev.type === "swiss" ? `Primeira Fase · rodada ${ev.round}` : EVENT_TITLE[ev.type]}</div>`;
   if (ev.type === "seed") {
     return { title, camp: campaignHTML(v), round: ev.seeds.map((t, i) => `<div class="bracket-match"><span>#${i + 1} seed</span><span class="${t.human === v.you.slot ? "you" : ""}">${t.human !== null ? "★ " : ""}${esc(t.name)} (força ${t.forca})</span></div>`).join("") };
@@ -277,6 +297,7 @@ function runningHTML(v) {
   const ctrl = v.you.canControl, p = eventParts(v);
   return `<div class="cup-run"><div class="cr-title">${p.title}</div><div class="cr-camp">${p.camp}</div><div class="cr-round">${p.round}</div>
     <div class="cr-stand"><div class="stage-label">Classificação</div>${liveNow ? spoilHTML(standingsHTML(v), "A classificação atualiza no fim da partida") : standingsHTML(v)}</div></div>
+    ${liveNow && souEspectador(v) ? `<p class="espectador-aviso" role="status">Você já está fora, mas segue na sala: acompanhe os amigos ao vivo. ${v.phase === "done" ? "O resultado final é liberado quando a partida terminar." : "Nada é revelado antes do fim."}</p>` : ""}
     ${ctrl ? (v.you.host ? "" : '<p style="color:var(--dim); font-size:12px;">O dono está offline: você pode avançar.</p>')
       : `<p style="color:var(--dim); font-size:13px;">O dono avança as etapas. Aguardando…</p>`}
     <div class="action-bar">${v.phase === "done" ? `<button class="primary" id="cup-result" type="button" disabled>Ver o resultado ${ico("arrow")}</button>`
