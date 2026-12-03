@@ -101,8 +101,8 @@ test("contraste AA no modo claro: home (com Top 5 e Multiplayer), draft, time, r
 
 test("contraste AA no modo claro: ranking e páginas informativas", async ({ page }) => {
   await claro(page);
-  await page.route("**/api/v1/daily", (r) => r.fulfill({ json: { day: "2026-11-28", seed: 1 } }));
-  await page.route("**/api/v1/daily/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-28", data: BOARD } }));
+  await page.route("**/api/v1/weekly", (r) => r.fulfill({ json: { day: "2026-11-28", seed: 1, google_client_id: "e2e.apps.googleusercontent.com" } }));
+  await page.route("**/api/v1/weekly/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-28", data: BOARD } }));
   await page.goto("/ranking"); await expect(page.getByRole("listitem").first()).toBeVisible(); await exige(page, "ranking");
   for (const p of ["/sobre.html", "/privacidade.html", "/termos.html", "/majors.html", "/funcoes.html", "/formato-suico.html"]) { await page.goto(p); await exige(page, p); }
 });

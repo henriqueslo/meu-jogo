@@ -49,7 +49,9 @@ test("CSP não libera mais o Google Fonts e continua restritivo", () => {
   const csp = h.split("\n").find((l) => l.includes("Content-Security-Policy"));
   assert.ok(!/googleapis|gstatic/.test(csp));
   assert.match(csp, /font-src 'self';/);
-  assert.match(csp, /script-src 'self';/);
+  assert.match(csp, /script-src 'self' https:\/\/accounts\.google\.com\/gsi\/client;/, "só o script do login do Google (desafio semanal), e só o caminho exato");
+  assert.match(csp, /frame-src https:\/\/accounts\.google\.com\/gsi\/;/);
+  assert.match(h, /Cross-Origin-Opener-Policy: same-origin-allow-popups/, "a janela do login do Google precisa falar com a página");
   assert.match(csp, /frame-ancestors 'none'/);
   assert.ok(!/unsafe-eval/.test(csp));
 });

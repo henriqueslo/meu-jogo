@@ -1,4 +1,4 @@
-/* Home nova (esqueleto do usuário): logo clicável · nome obrigatório · bloco Single player (Modo rápido + Desafio diário) ·
+/* Home nova (esqueleto do usuário): logo clicável · nome obrigatório · bloco Single player (Modo rápido + Desafio semanal) ·
  * Top 5 do ranking (só se houver) · bloco Multiplayer (Campeonato + Leilão, lado a lado) · entrar com código · como jogar. */
 import { test, expect } from "@playwright/test";
 import { GamePage } from "./pages/game.js";
@@ -19,11 +19,11 @@ const linha = (i) => ({ rank: i + 1, team_name: `Time ${i + 1}`, style: "tatico"
 const BOARD7 = Array.from({ length: 7 }, (_, i) => linha(i));
 
 const modoRapido = (page) => page.getByRole("group", { name: /Modo rápido/ });
-const desafio = (page) => page.getByRole("group", { name: /Desafio diário/ });
+const desafio = (page) => page.getByRole("group", { name: /Desafio semanal/ });
 const campeonato = (page) => page.getByRole("group", { name: /Campeonato/ });
 const leilao = (page) => page.getByRole("group", { name: /Leilão/ });
 const codigo = (page) => page.getByRole("group", { name: /Entrar com um código/i });
-const ranking = (page) => page.getByRole("region", { name: /Ranking do desafio diário/ });
+const ranking = (page) => page.getByRole("region", { name: /Ranking do desafio semanal/ });
 const jogarAgora = (page) => page.getByRole("button", { name: /^Jogar agora/ });
 
 test.describe("celular 375px", () => {
@@ -87,7 +87,7 @@ test.describe("celular 375px", () => {
     await expect(page.getByRole("heading", { name: /Multiplayer/i })).toBeHidden();
   });
 
-  test("com a API: Modo rápido e Desafio diário um embaixo do outro (largura inteira, sem texto espremido), cada um com resumo e botão", async ({ page }) => {
+  test("com a API: Modo rápido e Desafio semanal um embaixo do outro (largura inteira, sem texto espremido), cada um com resumo e botão", async ({ page }) => {
     const g = new GamePage(page); await g.stubOnlineApi(); await g.open();
     const [a, b] = [await box(modoRapido(page)), await box(desafio(page))];
     expect(b.y, "Desafio abaixo do Modo rápido").toBeGreaterThanOrEqual(a.bottom - 1);
@@ -95,10 +95,10 @@ test.describe("celular 375px", () => {
     expect(a.width, "cartão de largura inteira (título e botão cabem numa linha)").toBeGreaterThan(300);
     await expect(modoRapido(page).getByRole("button", { name: /Jogar agora/ })).toBeVisible();
     await expect(desafio(page).getByRole("button", { name: /Jogar o desafio/ })).toBeVisible();
-    for (const c of [modoRapido(page), desafio(page)]) await expect(c.locator("p")).not.toHaveText("");     // resumo
+    for (const c of [modoRapido(page), desafio(page)]) await expect(c.locator("p").first()).not.toHaveText("");     // resumo
   });
 
-  test("Modo rápido começa o jogo livre; Desafio diário começa o desafio", async ({ page }) => {
+  test("Modo rápido começa o jogo livre; Desafio semanal (depois do login do Google) começa o desafio", async ({ page }) => {
     const g = new GamePage(page); await g.stubOnlineApi(); await g.open();
     await g.typeName("Time Teste");
     await jogarAgora(page).click();
@@ -109,12 +109,12 @@ test.describe("celular 375px", () => {
     await expect(page.getByText(/Escolha 1 de 5/)).toBeVisible();
   });
 
-  test("desafio já feito hoje: o botão fica desligado e diz que volta amanhã", async ({ page }) => {
+  test("desafio já feito nesta semana: o botão fica desligado e diz que volta segunda", async ({ page }) => {
     const g = new GamePage(page); await g.stubOnlineApi();
     await page.addInitScript(() => localStorage.setItem("ml_played", "2026-11-26"));
     await g.open();
-    await expect(desafio(page).getByRole("button")).toBeDisabled();
-    await expect(desafio(page)).toContainText(/volta amanhã/i);
+    await expect(desafio(page).getByRole("button", { name: /volta segunda/ })).toBeDisabled();
+    await expect(desafio(page)).toContainText(/volta segunda/i);
   });
 
   /* ------------------------------ Top 5 ------------------------------ */
@@ -136,7 +136,7 @@ test.describe("celular 375px", () => {
 
   test("depois de enviar o desafio ao ranking, voltar à home mostra o Top 5 já atualizado", async ({ page }) => {
     const g = new GamePage(page); await g.stubOnlineApi({ board: [] });
-    await page.route("**/api/v1/daily/entries", (r) => r.fulfill({ status: 201, json: { rank: 6, entry: {} } }));
+    await page.route("**/api/v1/weekly/entries", (r) => r.fulfill({ status: 201, json: { rank: 6, entry: {} } }));
     await g.open();
     await expect(ranking(page)).toBeHidden();                                    // ninguém no ranking quando a página abriu
     await g.typeName("Time Teste");
@@ -146,7 +146,7 @@ test.describe("celular 375px", () => {
     await page.getByRole("button", { name: /Simular até o fim/ }).click();
     await page.getByRole("button", { name: /Enviar ao ranking/ }).click();
     await expect(page.getByText(/Enviado! Você está em #6/)).toBeVisible();
-    await page.route("**/api/v1/daily/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }));   // o ranking mudou
+    await page.route("**/api/v1/weekly/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }));   // o ranking mudou
     await page.getByRole("link", { name: /Minha LineUp/i }).click();
     await expect(ranking(page).getByRole("listitem")).toHaveCount(5);
   });
@@ -154,7 +154,7 @@ test.describe("celular 375px", () => {
   test("voltar várias vezes à home NÃO pede o ranking de novo a cada volta (poupa cota da API)", async ({ page }) => {
     const g = new GamePage(page); let pedidos = 0;
     await g.stubOnlineApi({ board: BOARD7 });
-    await page.route("**/api/v1/daily/leaderboard**", (r) => { pedidos++; r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }); });
+    await page.route("**/api/v1/weekly/leaderboard**", (r) => { pedidos++; r.fulfill({ json: { day: "2026-11-26", data: BOARD7 } }); });
     await g.open();
     await expect(ranking(page).getByRole("listitem")).toHaveCount(5);
     const inicial = pedidos;

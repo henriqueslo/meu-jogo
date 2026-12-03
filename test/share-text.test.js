@@ -16,11 +16,11 @@ test("modo rápido: abertura por desfecho, sequência do suíço, lineup e ender
   assert.match(fora, /s1mple, karrigan/); assert.ok(fora.endsWith(URL_));
 });
 
-test("desafio diário: tem o dia, a posição no ranking e o convite para o MESMO draft", () => {
+test("desafio semanal: tem a semana, a posição no ranking e o convite para o MESMO draft", () => {
   const t = dailyShare({ ...base, champion: true, day: "2026-12-01", rank: 3 });
-  assert.match(t, /DESAFIO DIÁRIO · 01\/12/); assert.match(t, /Estou em #3 no ranking de hoje/); assert.match(t, /MESMO draft/);
+  assert.match(t, /DESAFIO SEMANAL · semana de 01\/12/); assert.match(t, /Estou em #3 no ranking da semana/); assert.match(t, /MESMO draft a semana toda/); assert.match(t, /top 3 ganha prêmio/);
   assert.ok(t.endsWith(URL_));
-  assert.doesNotMatch(dailyShare({ ...base, day: "2026-12-01" }), /ranking de hoje/, "sem posição enquanto não enviou ao ranking");
+  assert.doesNotMatch(dailyShare({ ...base, day: "2026-12-01" }), /ranking da semana/, "sem posição enquanto não enviou ao ranking");
   assert.match(dailyShare({ ...base, day: "2026-12-01", rank: 101, capped: true }), /Além do #100/);
   assert.equal(diaCurto("2026-12-01"), "01/12"); assert.equal(diaCurto("hoje"), "hoje");
 });

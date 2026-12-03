@@ -67,3 +67,8 @@ enabled = true
 # Retenção de dados: job diário às 03:17 UTC (ver worker/retention.js e a Política de Privacidade)
 [triggers]
 crons = ["17 3 * * *"]
+
+# Login com Google do Desafio semanal (docs/OPERACAO.md). O Client ID NAO e segredo: ele vai para o navegador.
+# Vazio = o desafio avisa que o login nao esta disponivel e a API recusa os envios (503).
+[vars]
+GOOGLE_CLIENT_ID = ""

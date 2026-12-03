@@ -1,4 +1,4 @@
-/* Página do ranking completo do Desafio diário (o "Ver mais" da home). */
+/* Página do ranking completo do Desafio semanal (o "Ver mais" da home). */
 import { test, expect } from "@playwright/test";
 
 test.use({ viewport: { width: 375, height: 812 } });
@@ -7,15 +7,15 @@ const linha = (i) => ({ rank: i + 1, team_name: `Time ${i + 1}`, style: "tatico"
 const rows = (n) => Array.from({ length: n }, (_, i) => linha(i));
 
 async function api(page, { day = "2026-11-26", data = rows(12), daily = true, board = true } = {}) {
-  await page.route("**/api/v1/daily", (r) => (daily ? r.fulfill({ json: { day, seed: 123456, max_refreshes: 3 } }) : r.fulfill({ status: 500, json: {} })));
-  await page.route("**/api/v1/daily/leaderboard**", (r) => (board ? r.fulfill({ json: { day, data } }) : r.fulfill({ status: 500, json: {} })));
+  await page.route("**/api/v1/weekly", (r) => (daily ? r.fulfill({ json: { day, seed: 123456, max_refreshes: 3, google_client_id: "e2e.apps.googleusercontent.com" } }) : r.fulfill({ status: 500, json: {} })));
+  await page.route("**/api/v1/weekly/leaderboard**", (r) => (board ? r.fulfill({ json: { day, data } }) : r.fulfill({ status: 500, json: {} })));
 }
 
-test("lista o ranking do dia, em ordem, com a data", async ({ page }) => {
+test("lista o ranking da semana, em ordem, com as datas da semana", async ({ page }) => {
   await api(page, { data: rows(12) });
   await page.goto("/ranking");
   await expect(page.getByRole("heading", { level: 1, name: /Ranking/i })).toBeVisible();
-  await expect(page.getByText(/2026-11-26|26\/11\/2026/)).toBeVisible();
+  await expect(page.getByText(/Semana de 26\/11 a 02\/12/)).toBeVisible();
   const itens = page.getByRole("list", { name: /Ranking/i }).getByRole("listitem");
   await expect(itens).toHaveCount(12);
   await expect(itens.first()).toContainText("Time 1");
@@ -24,8 +24,8 @@ test("lista o ranking do dia, em ordem, com a data", async ({ page }) => {
 
 test("pede à API até 50 posições", async ({ page }) => {
   let url = "";
-  await page.route("**/api/v1/daily", (r) => r.fulfill({ json: { day: "2026-11-26", seed: 1 } }));
-  await page.route("**/api/v1/daily/leaderboard**", (r) => { url = r.request().url(); r.fulfill({ json: { day: "2026-11-26", data: [] } }); });
+  await page.route("**/api/v1/weekly", (r) => r.fulfill({ json: { day: "2026-11-26", seed: 1, google_client_id: "e2e.apps.googleusercontent.com" } }));
+  await page.route("**/api/v1/weekly/leaderboard**", (r) => { url = r.request().url(); r.fulfill({ json: { day: "2026-11-26", data: [] } }); });
   await page.goto("/ranking");
   await expect.poll(() => url).toMatch(/limit=50/);
 });

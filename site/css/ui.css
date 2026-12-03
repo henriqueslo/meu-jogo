@@ -279,3 +279,10 @@ code{border-radius:6px;}
 .card.amigo{position:relative; box-shadow:inset 0 0 0 2px var(--ct); padding-top:36px;}
 .card.amigo .mine-tag{position:absolute; top:12px; right:0; background:var(--ct); color:#fff; font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; padding:3px 12px 3px 10px; clip-path:polygon(6px 0, 100% 0, 100% 100%, 0 100%);}
 .espectador-aviso{color:var(--dim); font-size:13px; margin:8px 0; padding:8px 12px; border-left:3px solid var(--ct); background:var(--panel2); border-radius:var(--r-md, 8px);}
+
+/* Desafio semanal: o login do Google aparece dentro do cartão, só quando a pessoa pede para jogar (ou resgatar o prêmio). */
+.gsi-box{margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:var(--r-md, 8px); background:var(--panel2);}
+.gsi-box p{margin:0 0 8px; font-size:13px; color:var(--dim);}
+.gsi-box [data-gsi]{min-height:44px; display:flex; justify-content:center;}
+.weekly-msg{margin:8px 0 0; font-size:13px; color:var(--text);}
+button.btn-link{background:none; border:0; padding:0; margin-top:4px; cursor:pointer; font-family:inherit; width:auto;}

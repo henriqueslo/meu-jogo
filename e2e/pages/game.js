@@ -1,3 +1,4 @@
+import { fakeGoogle } from "../google-fake.js";
 /* Page Object do jogo: encapsula como se chega a cada tela, para os testes lerem como o usuário joga. */
 export class GamePage {
   constructor(page) {
@@ -12,10 +13,11 @@ export class GamePage {
     this.retry = page.getByRole("button", { name: /Tentar de novo com este time/ });
   }
 
-  /* Simula o backend online (o Desafio, o Top 5 e o Multiplayer só aparecem se /api/v1/daily responder). `board` = linhas do ranking. */
-  async stubOnlineApi({ board = [] } = {}) {
-    await this.page.route("**/api/v1/daily", (r) => r.fulfill({ json: { day: "2026-11-26", seed: 123456, max_refreshes: 3 } }));
-    await this.page.route("**/api/v1/daily/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-26", data: board } }));
+  /* Simula o backend online (o Desafio, o Top 5 e o Multiplayer só aparecem se /api/v1/weekly responder). `board` = linhas do ranking. */
+  async stubOnlineApi({ board = [], google = {} } = {}) {
+    await fakeGoogle(this.page, google);                                 // login do Google de mentira (automático)
+    await this.page.route("**/api/v1/weekly", (r) => r.fulfill({ json: { day: "2026-11-26", seed: 123456, max_refreshes: 3, google_client_id: "e2e.apps.googleusercontent.com" } }));
+    await this.page.route("**/api/v1/weekly/leaderboard**", (r) => r.fulfill({ json: { day: "2026-11-26", data: board } }));
   }
 
   /* Fixa a seed do jogo livre (o jogo a sorteia com crypto.getRandomValues num Uint32Array de 1 posição):

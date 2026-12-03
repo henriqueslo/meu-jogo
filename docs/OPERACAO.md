@@ -7,7 +7,7 @@ Guia de rotina para quem mantém o site. Rode os comandos no PowerShell, na past
 ### Como funciona
 - **Alfabeto:** só letras latinas (com acento), dígitos 0–9, espaço, `.` `_` `-`. Outros alfabetos são removidos (`sanitizeTeamName`, `site/js/engine.js`).
 - **Filtro:** `site/js/moderation.js` bloqueia palavrões/ódio, links, contatos (9+ dígitos), nomes que se passam pela equipe (admin, oficial…) e nomes só de pontuação. Trata burlas comuns (acentos, letras repetidas, l33t, separadores `f.u.c.k`).
-- **Onde vale:** Desafio diário (HTTP 422) e campeonato (erro `name-blocked`). O **servidor sempre decide**; o navegador só dá o aviso antes. No **jogo livre** o nome nunca sai do dispositivo e não é filtrado.
+- **Onde vale:** Desafio semanal (HTTP 422) e campeonato (erro `name-blocked`). O **servidor sempre decide**; o navegador só dá o aviso antes. No **jogo livre** o nome nunca sai do dispositivo e não é filtrado.
 - **Termos curtos/ambíguos** só valem como palavra inteira (evita bloquear “Assassinos”, “Enviado”, “Niger Delta”).
 
 ### Ajustar a lista
@@ -139,15 +139,28 @@ A página `/apoie.html` monta o QR e o "copia e cola" no navegador a partir de `
 
 Limites que importam (confira os valores atuais em developers.cloudflare.com): Worker 100 mil requisições/dia (os arquivos estáticos não contam; só `/api/*`); D1 100 mil linhas escritas/dia e 5 milhões lidas/dia (desde 01/09/2026 as consultas **falham** acima disso); Durable Object 100 mil requisições/dia, 100 mil linhas escritas/dia e 13 mil GB-s/dia. Onde o projeto gasta:
 
-- **D1, escritas:** o envio do Desafio diário grava **1 linha** (a entrada, conferida e gravada numa instrução só). Os contadores (`cup_created`, `auction_created`, `daily_*`, `rate_limited`, `server_error`...) são **somados na memória e gravados em lote** a cada ~20 s por isolate (`FLUSH_MS` em `worker/metrics.js`): uma enxurrada de 1000 requisições recusadas vira **1** escrita com n = 1000, não 1000. Por isso os contadores são aproximados (um isolate que morre antes de gravar perde, no máximo, 20 s de contagem). Os limites de salas **não** gravam no D1 (Rate Limiting binding: 3 salas/min, 20 consultas/min e **30 conexões WebSocket/min** por rede, contagem aproximada por local). Conectar a uma sala não conta métrica (o log `player_joined` basta).
+- **D1, escritas:** o envio do Desafio semanal grava **1 linha** (a entrada, conferida e gravada numa instrução só). Os contadores (`cup_created`, `auction_created`, `daily_*`, `rate_limited`, `server_error`...) são **somados na memória e gravados em lote** a cada ~20 s por isolate (`FLUSH_MS` em `worker/metrics.js`): uma enxurrada de 1000 requisições recusadas vira **1** escrita com n = 1000, não 1000. Por isso os contadores são aproximados (um isolate que morre antes de gravar perde, no máximo, 20 s de contagem). Os limites de salas **não** gravam no D1 (Rate Limiting binding: 3 salas/min, 20 consultas/min e **30 conexões WebSocket/min** por rede, contagem aproximada por local). Conectar a uma sala não conta métrica (o log `player_joined` basta).
 - **D1, leituras:** `/daily`, o ranking e o `/health` ficam no **cache de borda** da Cloudflare (Cache API) pelo tempo do próprio `Cache-Control` (60 s, 30 s e 30 s): o banco é lido uma vez por janela e por ponto de presença, e não uma vez por visita. A posição no ranking informada no envio é limitada a **#100** (`RANK_CAP` em `worker/rank.js`; o SQL usa o índice `idx_daily_rank` e para de ler no teto): o custo de leitura por envio nunca passa de ~100 linhas, mesmo com milhares de participantes no dia. Acima disso a resposta traz `rank_capped: true` e a tela diz "além do #100".
 - **Durable Object:** 1 gravação por mensagem (o jogo e o fim da sala vão no mesmo registro) e o alarme só é regravado quando muda. Quem reconecta só renova o prazo em memória.
 - **Worker:** o cache de borda **não** reduz a cota de requisições (o Worker roda a cada chamada de `/api/*`); reduz só as leituras do D1. Abrir a home faz 2 chamadas (`/daily`, com cache de até 60 s sem atravessar a meia-noite, e o ranking, com 30 s). Voltar à home não repete o pedido do ranking dentro de 30 s, a não ser logo depois de enviar o desafio.
 - A tabela `rate_limits` ficou sem uso. Quando quiser, apague-a: `wrangler d1 execute minhalineup --remote --command "DROP TABLE IF EXISTS rate_limits"` (e tire o passo dela de `worker/retention.js`).
 
+## Desafio semanal: login com Google e prêmio do top 3
+
+**Configurar o login (uma vez).** No Google Cloud Console (APIs e serviços → Credenciais) crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* e cadastre em **Origens JavaScript autorizadas**: `https://minhalineup.com` (e `http://localhost:8787` se quiser testar com `wrangler dev`). Não é preciso URI de redirecionamento nem segredo do cliente: o site só usa o botão de login e o servidor só confere o ID token. A tela de consentimento pede só os escopos básicos (`openid`, `email`, `profile`).
+O Client ID **não é segredo** (vai para o navegador): fica em `wrangler.toml` → `[vars] GOOGLE_CLIENT_ID`. Sem ele, o desafio continua visível, mas o cartão avisa que o login não está disponível e a API responde 503 nos envios.
+
+**Tabela nova (uma vez):** `npx wrangler d1 execute minhalineup --remote --file=worker/schema.sql` (só cria `premios`; o resto já existe, tudo é `IF NOT EXISTS`).
+
+**Ver os ganhadores de uma semana** (depois que eles tocam em “Resgatar prêmio”; troque a data pela segunda-feira da semana):
+```
+npx wrangler d1 execute minhalineup --remote --command "SELECT week, pos, email, claimed_at FROM premios WHERE week = '2026-11-30' ORDER BY pos"
+```
+Os e-mails são apagados sozinhos depois de **60 dias** (`PRIZE_RETENTION_DAYS` em `worker/retention.js`). Para ver o pódio mesmo antes do resgate: `/ranking` mostra o “Pódio da semana passada”.
+
 ## Girar o segredo do Desafio (`DAILY_SECRET`)
 
-A seed do Desafio de cada dia é um HMAC do dia com esse segredo. Girar o segredo (a cada alguns meses, ou se houver suspeita de vazamento) muda a seed do dia **atual** na hora: quem estava no meio de um draft vê "o desafio foi renovado" ao enviar e joga de novo. As entradas já gravadas no ranking não são afetadas. Também muda o hash de IP do dia e a chave do limitador de salas (o limite diário de 5 envios por rede recomeça uma vez).
+A seed do Desafio de cada semana é um HMAC da semana com esse segredo, e o código de cada conta Google no ranking também depende dele. Girar o segredo (a cada alguns meses, ou se houver suspeita de vazamento) muda a seed da semana **atual** na hora (e quem já jogou nesta semana poderia jogar de novo: gire logo depois da virada de segunda): quem estava no meio de um draft vê "o desafio foi renovado" ao enviar e joga de novo. As entradas já gravadas no ranking não são afetadas. Também muda o hash de IP da semana e a chave do limitador de salas (o limite de 10 envios por rede na semana recomeça uma vez).
 
 1. Gere um valor aleatório (32 bytes) e **não o cole em chat, issue ou commit**.
 2. `npx wrangler secret put DAILY_SECRET` e cole o valor quando o programa pedir.
