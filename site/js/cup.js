@@ -204,11 +204,24 @@ function startLiveMP(c) {
   cards.forEach((card, i) => run.ctls.push(playLive(card, liveMatchMP(ms[i], v.you.slot), { onDone: fim })));
 }
 
+/* Escalação de um participante (papel: nick), na ordem dos papéis. No celular fica escondida (CSS): lá a tela segue enxuta. */
+const escalacaoHTML = (squad) => {
+  const ps = ROLES.filter((r) => squad?.[r]);
+  return ps.length ? `<div class="pl-lineup">${ps.map((r) => `<span><small>${r}</small> ${esc(squad[r])}</span>`).join("")}</div>` : "";
+};
 const playersHTML = (v, withProgress) => `<div class="card" style="padding:8px 12px;">${v.players.map((p, i) => `
-  <div class="row" style="font-size:13px; padding:2px 0;">
+  <div class="pl-item"><div class="row" style="font-size:13px; padding:2px 0;">
     <span>${i === v.you.slot ? "<b>" : ""}${esc(p.name)}${i === v.you.slot ? "</b> (você)" : ""}${p.host ? ' <span class="badge Underdog">dono</span>' : ""}</span>
     <span style="color:var(--dim);">${!p.connected ? ico("warning") + " offline" : withProgress ? (p.ready ? ico("check") + " pronto" : `elenco ${p.picks}/5`) : "conectado"}</span>
-  </div>`).join("")}</div>`;
+  </div>${withProgress ? escalacaoHTML(p.squad) : ""}</div>`).join("")}</div>`;
+
+/* Rodadas, desktop: abaixo de "Sua campanha", os times dos participantes como foram escalados. */
+function timesHumanosHTML(v) {
+  const ps = (v.players ?? []).map((p, i) => ({ ...p, eu: i === v.you.slot })).filter((p) => p.squad && Object.keys(p.squad).length);
+  if (!ps.length) return "";
+  return `<div class="cr-humanos"><div class="stage-label">Times dos jogadores</div><div class="card" style="padding:8px 12px;">${ps.map((p) => `
+    <div class="pl-item"><div class="row" style="font-size:13px; padding:2px 0;"><span>${p.eu ? `<b style="color:var(--t);">${esc(p.name)}</b> (você)` : esc(p.name)}</span></div>${escalacaoHTML(p.squad)}</div>`).join("")}</div></div>`;
+}
 
 function lobbyHTML(v) {
   const leilao = v.kind === "auction", T = KIND[leilao ? "auctions" : "cups"];
@@ -299,7 +312,7 @@ function eventParts(v) {
   const ev = v.events.at(-1);
   if (!ev) return { title: "", camp: "", round: `<p style="color:var(--dim);">Tudo pronto. Clique em avançar para jogar a 1ª rodada.</p>` };
   const camp = () => (liveNow && !souEspectador(v) ? spoilHTML(campaignHTML(v), "Sua campanha atualiza quando a partida terminar") : campaignHTML(v));
-  const title = `<div class="stage-label">${ev.type === "swiss" ? `Primeira Fase · rodada ${ev.round}` : EVENT_TITLE[ev.type]}</div>`;
+  const title = `<div class="stage-label" data-fase="${ev.type}">${ev.type === "swiss" ? `Primeira Fase · rodada ${ev.round}` : EVENT_TITLE[ev.type]}</div>`;
   if (ev.type === "seed") {
     return { title, camp: campaignHTML(v), round: ev.seeds.map((t, i) => `<div class="bracket-match"><span>#${i + 1} seed</span><span class="${t.human === v.you.slot ? "you" : ""}">${t.human !== null ? "★ " : ""}${esc(t.name)} (força ${t.forca})</span></div>`).join("") };
   }
@@ -308,7 +321,7 @@ function eventParts(v) {
 
 function runningHTML(v) {
   const ctrl = v.you.canControl, p = eventParts(v);
-  return `<div class="cup-run"><div class="cr-title">${p.title}</div><div class="cr-camp">${p.camp}</div><div class="cr-round">${p.round}</div>
+  return `<div class="cup-run"><div class="cr-title">${p.title}</div><div class="cr-camp">${p.camp}${timesHumanosHTML(v)}</div><div class="cr-round">${p.round}</div>
     <div class="cr-stand"><div class="stage-label">Classificação</div>${liveNow ? spoilHTML(standingsHTML(v), "A classificação atualiza no fim da partida") : standingsHTML(v)}</div></div>
     ${liveNow && souEspectador(v) ? `<p class="espectador-aviso" role="status">Você já está fora, mas segue na sala: acompanhe os amigos ao vivo. ${v.phase === "done" ? "O resultado final é liberado quando a partida terminar." : "Nada é revelado antes do fim."}</p>` : ""}
     ${ctrl ? (v.you.host ? "" : '<p style="color:var(--dim); font-size:12px;">O dono está offline: você pode avançar.</p>')
