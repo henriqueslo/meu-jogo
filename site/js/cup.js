@@ -312,7 +312,7 @@ function eventParts(v) {
   const ev = v.events.at(-1);
   if (!ev) return { title: "", camp: "", round: `<p style="color:var(--dim);">Tudo pronto. Clique em avançar para jogar a 1ª rodada.</p>` };
   const camp = () => (liveNow && !souEspectador(v) ? spoilHTML(campaignHTML(v), "Sua campanha atualiza quando a partida terminar") : campaignHTML(v));
-  const title = `<div class="stage-label">${ev.type === "swiss" ? `Primeira Fase · rodada ${ev.round}` : EVENT_TITLE[ev.type]}</div>`;
+  const title = `<div class="stage-label" data-fase="${ev.type}">${ev.type === "swiss" ? `Primeira Fase · rodada ${ev.round}` : EVENT_TITLE[ev.type]}</div>`;
   if (ev.type === "seed") {
     return { title, camp: campaignHTML(v), round: ev.seeds.map((t, i) => `<div class="bracket-match"><span>#${i + 1} seed</span><span class="${t.human === v.you.slot ? "you" : ""}">${t.human !== null ? "★ " : ""}${esc(t.name)} (força ${t.forca})</span></div>`).join("") };
   }

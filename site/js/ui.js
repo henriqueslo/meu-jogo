@@ -310,18 +310,18 @@ function step() {
 
   if (ev.type === "swiss") {
     // Sem overlay no suíço (5 rodadas): o painel de campanha diz onde o jogador está.
-    cont.innerHTML = `<div class="stage-label">Primeira Fase (formato suíço) · Rodada ${ev.round}</div>
+    cont.innerHTML = `<div class="stage-label" data-fase="swiss">Primeira Fase (formato suíço) · Rodada ${ev.round}</div>
       ${camp()}${roundHTML(ev.results, live)}
       ${(p => live ? cobre(p, "") : p)(`<p style="color:var(--dim); font-size:13px;">Classificados até agora: ${t.qualified.length}/8 · Eliminados: ${t.eliminated.length}/8</p>`)}`;
     btn.textContent = t.active.length > 0 ? "Próxima rodada →" : "Ver seed dos playoffs →";
   } else if (ev.type === "seed") {
-    cont.innerHTML = `<div class="stage-label">Playoffs · Chaveamento (Bo3 até a final Bo5)</div>${campaignHTML()}` +
+    cont.innerHTML = `<div class="stage-label" data-fase="seed">Playoffs · Chaveamento (Bo3 até a final Bo5)</div>${campaignHTML()}` +
       ev.seeds.map((x, i) => `<div class="bracket-match"><span>#${i + 1} seed</span><span class="${x.isUser ? "you" : ""}">${esc(x.nome)} (força ${x.forca})</span></div>`).join("");
     btn.textContent = "Começar quartas de final →";
     playPhase("Fim da Primeira Fase", "Playoffs definidos", "Os 8 classificados vão ao mata-mata");
   } else {
     const [label, next, k, title, sub] = STAGES[ev.type];
-    cont.innerHTML = `<div class="stage-label">${label}</div>${camp()}${roundHTML(ev.results, live)}`;
+    cont.innerHTML = `<div class="stage-label" data-fase="${ev.type}">${label}</div>${camp()}${roundHTML(ev.results, live)}`;
     btn.textContent = next;
     if (ev.type === "final") btn.onclick = renderResults;
     playPhase(k, title, sub, ev.type === "final");     // só o mata-mata tem transição

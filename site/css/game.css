@@ -235,6 +235,20 @@
     content:""; position:absolute; left:0; bottom:-1px; width:44px; height:1px;
     background:var(--t);
   }
+  /* Cor de cada fase, em gradiente que esquenta até a final (vermelha, em destaque). O traço acompanha a cor.
+   * Tons próprios no tema claro para manter o contraste ≥ 4.5:1. */
+  .stage-label[data-fase]{--fase:var(--dim); color:var(--fase);}
+  .stage-label[data-fase]::after{background:var(--fase);}
+  .stage-label[data-fase="swiss"]{--fase:#F2D878;}
+  .stage-label[data-fase="seed"]{--fase:#F5BE4E;}
+  .stage-label[data-fase="qf"]{--fase:#F59A3C;}
+  .stage-label[data-fase="sf"]{--fase:#F2693A;}
+  .stage-label[data-fase="final"]{--fase:#FF4B4B; font-weight:800; text-shadow:0 0 14px rgba(255,75,75,.35);}
+  :root[data-theme="light"] .stage-label[data-fase="swiss"]{--fase:#7F6200;}
+  :root[data-theme="light"] .stage-label[data-fase="seed"]{--fase:#8F5C00;}
+  :root[data-theme="light"] .stage-label[data-fase="qf"]{--fase:#A64F05;}
+  :root[data-theme="light"] .stage-label[data-fase="sf"]{--fase:#B53B0B;}
+  :root[data-theme="light"] .stage-label[data-fase="final"]{--fase:#C41C1C; text-shadow:none;}
   .bracket-match{
     display:flex; justify-content:space-between;
     background:var(--panel);

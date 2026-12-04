@@ -55,3 +55,26 @@ test("celular, rodada: sem a lista de escalações", async ({ page }) => {
   await expect(page.locator(".card.mine").first()).toBeVisible();
   await expect(page.locator(".cr-humanos")).toBeHidden();
 });
+
+/* Cada fase com a sua cor, em gradiente que esquenta até a final vermelha; legível nos dois temas. */
+
+for (const tema of ["dark", "light"]) {
+  test(`cores das fases (${tema}): uma por fase, final vermelha`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: tema });
+    await page.addInitScript((t) => localStorage.setItem("ml_theme", t), tema);
+    await page.setViewportSize(DESK);
+    const v = campeonato({ script: ["V", "V", "V", "qf:V", "sf:V", "final:VF"], status: "champion" });
+    const sala = await abrirSala(page, { view: { ...v, events: v.events.slice(0, 1) } });
+    const cores = {};
+    for (const [fase, n] of [["swiss", 1], ["seed", 4], ["qf", 5], ["sf", 6], ["final", 7]]) {
+      sala.enviar({ ...v, events: v.events.slice(0, n) });
+      const t = page.locator(`.cr-title .stage-label[data-fase="${fase}"]`);
+      await expect(t).toBeVisible();
+      cores[fase] = await t.evaluate((el) => getComputedStyle(el).color);
+      if (fase === "qf" || fase === "final") await page.screenshot({ path: `test-results/fase-${fase}-${tema}.png`, clip: { x: 440, y: 150, width: 760, height: 120 } });
+    }
+    expect(new Set(Object.values(cores)).size, JSON.stringify(cores)).toBe(5);
+    const [r, g, b] = cores.final.match(/\d+/g).map(Number);
+    expect(r > 180 && g < 90 && b < 90, "final em vermelho: " + cores.final).toBe(true);
+  });
+}
