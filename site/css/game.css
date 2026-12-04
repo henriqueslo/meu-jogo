@@ -602,6 +602,9 @@ button.player-chip:disabled{cursor:not-allowed;}
   .cup-run{display:grid; grid-template-columns:340px minmax(0,1fr); column-gap:28px; align-items:start;}
   .cup-run > .cr-title{grid-column:2; grid-row:1;}                         /* a fase fica centrada em cima do card da partida */
   .cup-run > .cr-title .stage-label{text-align:center;}
+  /* a fase centrada um pouco maior, com o traço de destaque também no meio (campeonato e solo) */
+  .cup-run > .cr-title .stage-label, #sim-content > .stage-label:first-child{font-size:17px; letter-spacing:3px;}
+  .cup-run > .cr-title .stage-label::after, #sim-content > .stage-label:first-child::after{left:50%; transform:translateX(-50%);}
   .cup-run > .cr-camp{grid-column:1; grid-row:1 / span 3; position:sticky; top:16px;}
   .cup-run > .cr-round{grid-column:2; grid-row:2;}
   .cup-run > .cr-stand{grid-column:2; grid-row:3;}
