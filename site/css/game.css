@@ -578,8 +578,8 @@ button.player-chip:disabled{cursor:not-allowed;}
   /* Rodadas: "Sua campanha" na lateral (fixa ao rolar) e os jogos ao lado */
   #sim-content{display:grid; grid-template-columns:340px minmax(0,1fr); column-gap:28px; align-items:start;}
   #sim-content > *{grid-column:2;}
-  #sim-content > .stage-label{grid-column:1 / -1;}
-  #sim-content > .campaign{grid-column:1; grid-row:2 / span 12; position:sticky; top:16px; margin:0;}
+  #sim-content > .stage-label:first-child{grid-column:2; grid-row:1; text-align:center;}   /* a fase centrada em cima do card da partida */
+  #sim-content > .campaign{grid-column:1; grid-row:1 / span 12; position:sticky; top:16px; margin:0;}
 
   /* Resultado: herói em largura total; jornada+lineup de um lado, campeão/MVP/texto do outro */
   .result-cols{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:32px; align-items:start;}
@@ -600,11 +600,17 @@ button.player-chip:disabled{cursor:not-allowed;}
 
   /* Campeonato, rodada: campanha e classificação na lateral, os jogos ao lado */
   .cup-run{display:grid; grid-template-columns:340px minmax(0,1fr); column-gap:28px; align-items:start;}
-  .cup-run > .cr-title{grid-column:1 / -1;}
-  .cup-run > .cr-camp{grid-column:1; grid-row:2 / span 2; position:sticky; top:16px;}
+  .cup-run > .cr-title{grid-column:2; grid-row:1;}                         /* a fase fica centrada em cima do card da partida */
+  .cup-run > .cr-title .stage-label{text-align:center;}
+  .cup-run > .cr-camp{grid-column:1; grid-row:1 / span 3; position:sticky; top:16px;}
   .cup-run > .cr-round{grid-column:2; grid-row:2;}
   .cup-run > .cr-stand{grid-column:2; grid-row:3;}
   .cr-camp:empty{display:none;}
+  /* escalação dos participantes: no draft (lista "Jogadores") e abaixo de "Sua campanha" */
+  .pl-lineup{display:flex; flex-wrap:wrap; gap:2px 12px; font-size:12px; color:var(--dim); padding:0 0 6px;}
+  .pl-lineup small{font-size:12px; color:var(--t); font-weight:700; text-transform:uppercase; letter-spacing:.5px;}
+  .cr-humanos{margin-top:12px;}
+  .pl-item + .pl-item{border-top:1px solid var(--line); padding-top:4px;}
   .cr-camp .campaign{margin:0;}
 
   /* Campeonato, resultado: herói em largura total; jornada de um lado, campeão e MVP do outro */
@@ -615,6 +621,8 @@ button.player-chip:disabled{cursor:not-allowed;}
   .cd-journey{grid-area:journey;} .cd-champion{grid-area:champion;} .cd-mvp{grid-area:mvp;}
   .cd-humans{grid-area:humans;} .cd-stand{grid-area:stand;}
 }
+/* Escalação dos participantes: só no desktop; no celular a lista segue só com nome e andamento. */
+@media (max-width:1023px){ .pl-lineup, .cr-humanos{display:none;} }
 /* telas largas: a classificação de 16 times em duas colunas, para a rodada caber numa tela */
 @media (min-width:1200px){
   .cr-stand .card{column-count:2; column-gap:28px;}

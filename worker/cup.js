@@ -134,7 +134,8 @@ export class Cup {
     const out = {
       v: 1, kind: "cup", phase, code: this.code, max_players: MAX_HUMANS, min_players: MIN_HUMANS,
       you: me ? { slot, name: me.name, host: slot === 0, canControl, offers: phase === "draft" ? me.draft.offers : [], refreshesLeft: me.draft.refreshesLeft, squad, draftDone: me.draft.done, canUndo: me.draft.canUndo && !me.style, style: me.style } : null,
-      players: this.players.map((p, i) => ({ name: p.name, host: i === 0, connected: !!connected[i], picks: Object.keys(p.draft.picks).length, ready: this._ready(p) })),
+      players: this.players.map((p, i) => ({ name: p.name, host: i === 0, connected: !!connected[i], picks: Object.keys(p.draft.picks).length, ready: this._ready(p),
+        squad: Object.fromEntries(Object.entries(p.draft.picks).map(([r, x]) => [r, x.nick])) })),
       teams: null, events: [], result: null,
     };
     if (this.running) Object.assign(out, runView(this.run, (slot, role) => this.players[slot].draft.picks[role].nick));
