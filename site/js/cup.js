@@ -66,6 +66,12 @@ function anuncio(m, slot) {
 
 /* Leilão: o que a pessoa digita e o relógio do cliente (o servidor diz quanto falta; o resto é contagem local). */
 let bidText = "", lastKey = null, lastIdx = null;
+/* Sala de espera e draft do campeonato: quando só mudou o andamento dos OUTROS (alguém entrou, escolheu, ficou pronto),
+ * troca apenas a lista de jogadores. Refazer a tela toda a cada pick alheio fazia tudo piscar. */
+let lastQuiet = null;
+const quietKey = (v) => !v ? null
+  : v.phase === "lobby" ? `lobby|${v.players.length}|${v.you.host}`
+  : v.phase === "draft" && v.kind !== "auction" ? `draft|${JSON.stringify(v.you)}|${v.players.some((p) => !p.ready)}` : null;
 let bidPending = false;                                                     // lance enviado, esperando o servidor responder (o botão fica travado só até aí)
 const URGENTE_MS = 5000;
 let podeUrgir = false;                                                      // o alerta só vale enquanto se dá lance (não na revelação)
@@ -79,7 +85,7 @@ function openRoom(k, { code, name, exit }) {
   kind = k;
   cancelLiveMP(); liveSeen = null;
   myCode = normalizeCode(code); onExit = exit; view = null; notice = ""; pendingStyle = DEFAULT_STYLE;
-  bidText = ""; lastKey = null; lastIdx = null; bidPending = false;
+  bidText = ""; lastKey = null; lastIdx = null; bidPending = false; lastQuiet = null;
   document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
   $("screen-cup").classList.add("active");
   render();
@@ -165,6 +171,13 @@ function render() {
     }
     lastKey = key; bidPending = false;                                     // a tela é refeita: o estado do servidor é a verdade
   } else lastKey = null;
+  const qk = liveNow ? null : quietKey(view);
+  if (qk && qk === lastQuiet && $("cup-players")) {                       // só o andamento dos outros mudou: troca a lista e mais nada
+    $("cup-players").innerHTML = playersHTML(view, view.phase === "draft");
+    const n = $("room-notice"); if (n) n.textContent = notice;
+    return;
+  }
+  lastQuiet = qk;
   const head = `<div class="stage-label">${KIND[kind].nome} · sala <span class="mono">${esc(view?.code ?? myCode)}</span></div>
     <p id="room-notice" style="color:var(--danger); min-height:18px; margin:0 0 6px;">${esc(notice)}</p>`;
   let body = `<p style="color:var(--dim);">Conectando…</p>${leaveBtn()}`;
@@ -210,7 +223,7 @@ function lobbyHTML(v) {
       <p style="color:var(--dim); font-size:13px;">${regra}</p>
       <button class="secondary" id="cup-copy" type="button" data-link="${esc(link)}">${ico("copy")} Copiar link</button>
     </div>
-    <div class="stage-label">Jogadores (${n}/${v.max_players})</div>${playersHTML(v, false)}
+    <div class="stage-label">Jogadores (${n}/${v.max_players})</div><div id="cup-players">${playersHTML(v, false)}</div>
     ${host ? `<button class="primary" id="cup-start" type="button" ${n < v.min_players ? "disabled" : ""}>${ico("flag")} Iniciar ${T.baixo}</button>
       ${n < v.min_players ? `<p style="color:var(--dim); font-size:12px;">Precisa de pelo menos ${v.min_players} jogadores.</p>` : ""}`
       : `<p style="color:var(--dim); font-size:13px;">Aguardando o dono iniciar…</p>`}${leaveBtn()}`;
@@ -224,7 +237,7 @@ function draftHTML(v) {
     ? `<button class="secondary" id="cup-force" type="button">${ico("skip")} Completar automaticamente quem faltar</button>
        <p style="color:var(--dim); font-size:12px;">${y.host ? "Você é o dono." : "O dono está offline: você pode seguir sem ele."} Jogadores incompletos recebem elenco automático e estilo Tático.</p>` : "";
   const undo = y.canUndo ? `<button class="secondary" id="cup-undo" type="button" style="margin:8px 0 0;">${ico("undo")} Desfazer última escolha</button>` : "";
-  const jogadores = `<div class="stage-label">Jogadores</div>${playersHTML(v, true)}`;
+  const jogadores = `<div class="stage-label">Jogadores</div><div id="cup-players">${playersHTML(v, true)}</div>`;
   if (!y.draftDone) {
     const n = y.refreshesLeft;
     return `<div class="draft-layout"><aside class="draft-side"><div class="slots draft-slots">${slots}</div>${undo}${jogadores}</aside>
